@@ -4,7 +4,7 @@
     "beforeBuildCommand": "",
     "beforeDevCommand": "npm run dev",
     "devPath": "y",
-    "distDir": "y"
+    "distDir": "/"
   },
   "package": {
     "productName": "suvercomicdraw",
