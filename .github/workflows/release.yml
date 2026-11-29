@@ -41,9 +41,23 @@ jobs:
             libssl-dev \
             libayatana-appindicator3-dev \
             librsvg2-dev
-            
+
       - name: Install frontend dependencies
         run: npm install
+
+      - name: Prepare dist folder
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp index.html dist/
+          cp style.css dist/
+          cp splash.css dist/
+          cp manifest.json dist/
+          cp sw.js dist/
+          cp -r js dist/
+          cp -r fonts dist/ || true
+          echo "=== Dist folder contents ==="
+          ls -la dist/
 
       - name: Build Tauri app
         uses: tauri-apps/tauri-action@v0
