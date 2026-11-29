@@ -2,13 +2,13 @@
   "$schema": "../node_modules/@tauri-apps/cli/schema.json",
   "build": {
     "beforeBuildCommand": "",
-    "beforeDevCommand": "npm run dev",
-    "devPath": "y",
-    "distDir": "/"
+    "beforeDevCommand": "",
+    "devPath": "../",
+    "distDir": "../"
   },
   "package": {
     "productName": "suvercomicdraw",
-    "version": "0.1.0"
+    "version": "1.0.0"
   },
   "tauri": {
     "allowlist": {
