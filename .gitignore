@@ -3,3 +3,7 @@ src-tauri/target/
 dist/
 .DS_Store
 *.log
+dist/
+public/
+node_modules/
+src-tauri/target/
