@@ -6,17 +6,18 @@
 
 ## 📥 Установка
 
+
 ### 🐧 Linux
 
-**Вариант 1 — DEB-пакет (Ubuntu/Debian):**
-
-    sudo dpkg -i suver-comic-draw_1.0.0_amd64.deb
-    sudo apt-get install -f
-
-**Вариант 2 — AppImage (любой дистрибутив):**
+**Рекомендуемый способ — AppImage (работает на всех дистрибутивах):**
 
     chmod +x suver-comic-draw_1.0.0_amd64.AppImage
     ./suver-comic-draw_1.0.0_amd64.AppImage
+
+**DEB-пакет (только Ubuntu 22.04):**
+
+    sudo dpkg -i suver-comic-draw_1.0.0_amd64.deb
+    sudo apt-get install -f
 
 AppImage работает без установки на Ubuntu 20.04+, Fedora, Arch, openSUSE и др.
 
