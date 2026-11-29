@@ -77,6 +77,8 @@ jobs:
         if: matrix.platform == 'ubuntu-22.04'
         shell: bash
         run: |
+          cd $GITHUB_WORKSPACE
+          
           # Находим оригинальный AppImage
           APPIMAGE=$(find src-tauri/target/release/bundle/appimage -name "*.AppImage" | head -1)
           echo "Found AppImage: $APPIMAGE"
@@ -86,15 +88,27 @@ jobs:
             exit 0
           fi
           
-          # Извлекаем AppImage
+          # Извлекаем AppImage в рабочую директорию
           echo "📦 Extracting AppImage..."
           "$APPIMAGE" --appimage-extract
           
+          # Проверяем, что squashfs-root создан
+          if [ ! -d "squashfs-root" ]; then
+            echo "❌ squashfs-root not found!"
+            ls -la
+            exit 1
+          fi
+          
           # Удаляем конфликтные графические библиотеки
           echo "🔧 Removing conflicting libraries..."
-          cd squashfs-root/usr/lib || exit 1
-          rm -f libEGL.so* libGL.so* libdrm.so* libgbm.so* libglapi.so*
-          cd ../..
+          rm -f squashfs-root/usr/lib/libEGL.so*
+          rm -f squashfs-root/usr/lib/libGL.so*
+          rm -f squashfs-root/usr/lib/libdrm.so*
+          rm -f squashfs-root/usr/lib/libgbm.so*
+          rm -f squashfs-root/usr/lib/libglapi.so*
+          
+          echo "✅ Libraries removed:"
+          ls squashfs-root/usr/lib/libE* squashfs-root/usr/lib/libG* squashfs-root/usr/lib/libd* squashfs-root/usr/lib/libg* 2>/dev/null || echo "  (none found - good!)"
           
           # Скачиваем appimagetool
           echo "⬇️  Downloading appimagetool..."
@@ -108,7 +122,6 @@ jobs:
           echo ""
           echo "✅ Fixed AppImage created:"
           ls -lh SuverComicDraw-fixed.AppImage
-
       - name: Upload fixed AppImage to release
         if: matrix.platform == 'ubuntu-22.04'
         uses: softprops/action-gh-release@v1
