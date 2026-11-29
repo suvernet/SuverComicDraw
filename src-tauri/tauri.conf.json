@@ -1,66 +1,39 @@
 {
-  "$schema": "../node_modules/@tauri-apps/cli/schema.json",
   "build": {
+    "distDir": "../dist",
+    "devPath": "../dist",
     "beforeBuildCommand": "",
-    "beforeDevCommand": "",
-    "devPath": "../",
-    "distDir": "../"
+    "beforeDevCommand": ""
   },
   "package": {
-    "productName": "suvercomicdraw",
+    "productName": "SuverComicDraw",
     "version": "1.0.0"
   },
   "tauri": {
-    "allowlist": {
-      "all": false
-    },
     "bundle": {
       "active": true,
-      "category": "DeveloperTool",
-      "copyright": "",
-      "deb": {
-        "depends": []
-      },
-      "externalBin": [],
+      "targets": ["deb", "appimage", "nsis"],
+      "identifier": "ru.suver.comicdraw",
       "icon": [
         "icons/32x32.png",
         "icons/128x128.png",
-        "icons/128x128@2x.png",
-        "icons/icon.icns",
         "icons/icon.ico"
-      ],
-      "identifier": "ru.suver.comicdraw",
-      "longDescription": "",
-      "macOS": {
-        "entitlements": null,
-        "exceptionDomain": "",
-        "frameworks": [],
-        "providerShortName": null,
-        "signingIdentity": null
-      },
-      "resources": [],
-      "shortDescription": "",
-      "targets": "all",
-      "windows": {
-        "certificateThumbprint": null,
-        "digestAlgorithm": "sha256",
-        "timestampUrl": ""
-      }
+      ]
     },
-    "security": {
-      "csp": null
-    },
-    "updater": {
-      "active": false
+    "allowlist": {
+      "all": true
     },
     "windows": [
       {
-        "fullscreen": false,
-        "height": 600,
+        "title": "SuverComicDraw",
+        "width": 1280,
+        "height": 800,
         "resizable": true,
-        "title": "suvercomicdraw",
-        "width": 800
+        "fullscreen": false
       }
-    ]
+    ],
+    "security": {
+      "csp": null
+    }
   }
 }
