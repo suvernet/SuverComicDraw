@@ -71,3 +71,45 @@ jobs:
           releaseName: "SuverComicDraw ${{ github.ref_name }}"
           releaseDraft: true
           prerelease: false
+
+      - name: Fix AppImage libraries (Linux only)
+        if: matrix.platform == 'ubuntu-22.04'
+        shell: bash
+        run: |
+          # Находим оригинальный AppImage
+          APPIMAGE=$(find src-tauri/target/release/bundle/appimage -name "*.AppImage" | head -1)
+          echo "Found AppImage: $APPIMAGE"
+          
+          if [ -z "$APPIMAGE" ]; then
+            echo "⚠️ No AppImage found, skipping fix"
+            exit 0
+          fi
+          
+          # Извлекаем AppImage
+          echo "📦 Extracting AppImage..."
+          "$APPIMAGE" --appimage-extract
+          
+          # Удаляем конфликтные графические библиотеки
+          echo "🔧 Removing conflicting libraries..."
+          cd squashfs-root/usr/lib || exit 1
+          rm -f libEGL.so* libGL.so* libdrm.so* libgbm.so* libglapi.so*
+          cd ../..
+          
+          # Скачиваем appimagetool
+          echo "⬇️  Downloading appimagetool..."
+          wget -q https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool-x86_64.AppImage
+          
+          # Переупаковываем в новый AppImage
+          echo "📦 Repackaging AppImage..."
+          ./appimagetool-x86_64.AppImage squashfs-root SuverComicDraw-fixed.AppImage
+          
+          echo ""
+          echo "✅ Fixed AppImage created:"
+          ls -lh SuverComicDraw-fixed.AppImage
+
+      - name: Upload fixed AppImage to release
+        if: matrix.platform == 'ubuntu-22.04'
+        uses: softprops/action-gh-release@v1
+        with:
+          files: SuverComicDraw-fixed.AppImage
