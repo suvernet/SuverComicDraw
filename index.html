@@ -12,6 +12,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Comic+Neue:ital,wght@0,400;0,700;1,700&family=Impact&family=Montserrat:wght@600;900&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="splash.css">
+<base href="/">
+  
 </head>
 <body>
 
@@ -319,10 +321,11 @@
 </div>
 
 <script>
-if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW reg error:', err));
-    });
+// Стало — проверяем, что мы в браузере, а не в Tauri
+if ('serviceWorker' in navigator && !window.__TAURI__) {
+  navigator.serviceWorker.register('/sw.js')
+    .then(reg => console.log('SW registered'))
+    .catch(err => console.error('SW error:', err));
 }
 </script>
 
