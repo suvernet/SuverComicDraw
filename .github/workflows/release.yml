@@ -49,9 +49,6 @@ jobs:
       - name: Install frontend dependencies
         run: npm install
 
-      - name: Install Tauri CLI
-        run: npm install -g @tauri-apps/cli
-
       - name: Prepare dist folder
         shell: bash
         run: |
@@ -66,15 +63,17 @@ jobs:
           echo "=== Dist folder contents ==="
           ls -la dist/
 
-      - name: Build Tauri app
-        uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "SuverComicDraw ${{ github.ref_name }}"
-          releaseDraft: true
-          prerelease: false
+      - name: Build Tauri app (manual)
+        shell: bash
+        run: |
+          # Устанавливаем Tauri CLI локально
+          npm install --save-dev @tauri-apps/cli
+          
+          # Запускаем сборку напрямую
+          npx tauri build
+          
+          echo "=== Build artifacts ==="
+          find src-tauri/target/release/bundle -type f 2>/dev/null || echo "No bundle found"
 
       - name: Fix AppImage libraries (Linux only)
         if: matrix.platform == 'ubuntu-22.04'
@@ -119,8 +118,12 @@ jobs:
           echo "✅ Fixed AppImage created:"
           ls -lh SuverComicDraw-fixed.AppImage
 
-      - name: Upload fixed AppImage to release
-        if: matrix.platform == 'ubuntu-22.04'
+      - name: Upload artifacts to release
         uses: softprops/action-gh-release@v1
         with:
-          files: SuverComicDraw-fixed.AppImage
+          files: |
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/msi/*.msi
+            src-tauri/target/release/bundle/nsis/*.exe
+            SuverComicDraw-fixed.AppImage
