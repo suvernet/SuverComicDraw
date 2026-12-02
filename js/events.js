@@ -603,19 +603,7 @@ if (refBtn && refPanel) {
     }
 }
 
-const canvas = document.getElementById('main-canvas'); // Ваш ID canvas
 
-// Важно: pointerdown, pointermove, pointerup работают и для мыши, и для пера
-canvas.addEventListener('pointerdown', onPointerDown);
-canvas.addEventListener('pointermove', onPointerMove);
-canvas.addEventListener('pointerup', onPointerUp);
-canvas.addEventListener('pointercancel', onPointerUp);
-
-function onPointerDown(e) {
-    if (e.button !== 0 && e.pointerType !== 'pen') return; // Только ЛКМ или перо
-    canvas.setPointerCapture(e.pointerId); // Захватываем перо, чтобы не терять его при быстром движении
-    
-    const pressure = e.pressure > 0 ? e.pressure :
 
 
 // =====================================================================
