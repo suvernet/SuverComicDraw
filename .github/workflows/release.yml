@@ -25,7 +25,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 'lts/*'
+          node-version: '24'
           cache: 'npm'
 
       - name: Install Rust
@@ -44,7 +44,7 @@ jobs:
             libssl-dev \
             libayatana-appindicator3-dev \
             librsvg2-dev \
-            libfuse2  # <-- ДОБАВЛЕНО: нужно для работы appimagetool
+            libfuse2
 
       - name: Install frontend dependencies
         run: npm install
@@ -64,7 +64,7 @@ jobs:
           ls -la dist/
 
       - name: Build Tauri app
-        uses: tauri-apps/tauri-action@v0
+        uses: tauri-apps/tauri-action@v0.4.9
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -79,7 +79,6 @@ jobs:
         run: |
           cd $GITHUB_WORKSPACE
           
-          # Находим оригинальный AppImage
           APPIMAGE=$(find src-tauri/target/release/bundle/appimage -name "*.AppImage" | head -1)
           echo "Found AppImage: $APPIMAGE"
           
@@ -88,18 +87,15 @@ jobs:
             exit 0
           fi
           
-          # Извлекаем AppImage в рабочую директорию
           echo "📦 Extracting AppImage..."
           "$APPIMAGE" --appimage-extract
           
-          # Проверяем, что squashfs-root создан
           if [ ! -d "squashfs-root" ]; then
             echo "❌ squashfs-root not found!"
             ls -la
             exit 1
           fi
           
-          # Удаляем конфликтные графические библиотеки
           echo "🔧 Removing conflicting libraries..."
           rm -f squashfs-root/usr/lib/libEGL.so*
           rm -f squashfs-root/usr/lib/libGL.so*
@@ -107,21 +103,19 @@ jobs:
           rm -f squashfs-root/usr/lib/libgbm.so*
           rm -f squashfs-root/usr/lib/libglapi.so*
           
-          echo "✅ Libraries removed:"
-          ls squashfs-root/usr/lib/libE* squashfs-root/usr/lib/libG* squashfs-root/usr/lib/libd* squashfs-root/usr/lib/libg* 2>/dev/null || echo "  (none found - good!)"
+          echo "✅ Libraries removed"
           
-          # Скачиваем appimagetool
           echo "⬇️  Downloading appimagetool..."
           wget -q https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x appimagetool-x86_64.AppImage
           
-          # Переупаковываем в новый AppImage
           echo "📦 Repackaging AppImage..."
           ./appimagetool-x86_64.AppImage squashfs-root SuverComicDraw-fixed.AppImage
           
           echo ""
           echo "✅ Fixed AppImage created:"
           ls -lh SuverComicDraw-fixed.AppImage
+
       - name: Upload fixed AppImage to release
         if: matrix.platform == 'ubuntu-22.04'
         uses: softprops/action-gh-release@v1
