@@ -49,6 +49,9 @@ jobs:
       - name: Install frontend dependencies
         run: npm install
 
+      - name: Install Tauri CLI
+        run: npm install -g @tauri-apps/cli
+
       - name: Prepare dist folder
         shell: bash
         run: |
@@ -64,7 +67,7 @@ jobs:
           ls -la dist/
 
       - name: Build Tauri app
-        uses: tauri-apps/tauri-action@v0.4.9
+        uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
