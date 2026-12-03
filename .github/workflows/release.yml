@@ -104,6 +104,10 @@ jobs:
           rm -f squashfs-root/usr/lib/libdrm.so*
           rm -f squashfs-root/usr/lib/libgbm.so*
           rm -f squashfs-root/usr/lib/libglapi.so*
+
+          echo "🔧 Patching AppRun with WebKit flag..."
+          sed -i '1a export WEBKIT_DISABLE_COMPOSITING_MODE=1' squashfs-root/AppRun
+          echo "✅ AppRun patched"
           
           echo "✅ Libraries removed"
           
