@@ -14,12 +14,8 @@
       "active": true,
       "targets": ["deb", "appimage", "nsis"],
       "identifier": "ru.suver.comicdraw",
-      "icon": [
-        "icons/32x32.png",
-        "icons/128x128.png",
-        "icons/icon.ico"
-      ]
-        "deb": {
+      "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.ico"],
+      "deb": {
         "depends": [
           "libwebkit2gtk-4.1-0",
           "libgtk-3-0",
@@ -28,20 +24,8 @@
         ]
       }
     },
-    "allowlist": {
-      "all": true
-    },
-    "windows": [
-      {
-        "title": "SuverComicDraw",
-        "width": 1280,
-        "height": 800,
-        "resizable": true,
-        "fullscreen": false
-      }
-    ],
-    "security": {
-      "csp": null
-    }
+    "allowlist": { "all": true },
+    "windows": [{ "title": "SuverComicDraw", "width": 1280, "height": 800 }],
+    "security": { "csp": null }
   }
 }
