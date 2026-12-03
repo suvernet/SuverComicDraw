@@ -12,6 +12,8 @@ function getLayerCanvas(layer) {
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     const g = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
 
     g.save();
     applyViewTransform(g);
