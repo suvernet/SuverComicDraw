@@ -567,18 +567,35 @@ function airbrushCreate(color, R, seed) {
     const buf = document.createElement('canvas');
     buf.width = W; buf.height = H;
     const bg = buf.getContext('2d');
+    bg.imageSmoothingEnabled = true;
+    bg.imageSmoothingQuality = 'high';
 
-    const step = Math.max(2, R * MK_STEP);
+    function mulberry32(a) {
+        return function() {
+            a |= 0; a = a + 0x6D2B79F5 | 0;
+            var t = Math.imul(a ^ a >>> 15, 1 | a);
+            t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+            return ((t ^ t >>> 14) >>> 0) / 4294967296;
+        }
+    }
+    const rng = mulberry32(seed || 1);
+    const step = Math.max(2, R * 0.3);
 
     function dab(x, y) {
-        const g = bg.createRadialGradient(x, y, 0, x, y, R);
-        g.addColorStop(0.00, color + '73');   // 0.45 — плоское ядро
-        g.addColorStop(0.65, color + '73');   // держим до 65% радиуса
-        g.addColorStop(1.00, color + '00');   // короткий тающий край
-        bg.fillStyle = g;
-        bg.beginPath();
-        bg.arc(x, y, R, 0, Math.PI * 2);
-        bg.fill();
+        const count = Math.max(20, Math.floor(R * 0.8));
+        bg.fillStyle = color;
+        for (let i = 0; i < count; i++) {
+            const angle = rng() * Math.PI * 2;
+            const r = R * Math.pow(rng(), 0.6);
+            const px = x + Math.cos(angle) * r;
+            const py = y + Math.sin(angle) * r;
+            const size = Math.max(1, R * 0.05 * (0.5 + rng() * 0.5));
+            bg.globalAlpha = 0.03 + rng() * 0.07;
+            bg.beginPath();
+            bg.arc(px, py, size, 0, Math.PI * 2);
+            bg.fill();
+        }
+        bg.globalAlpha = 1.0;
     }
 
     function along(p1, p2) {
@@ -592,8 +609,6 @@ function airbrushCreate(color, R, seed) {
 
     return { R: R, step: step, buf: buf, dab: dab, along: along };
 }
-
-
 
 
 // Воспроизведение аэрографного штриха: тот же seed — пиксель в пиксель
