@@ -56,7 +56,7 @@ c.addEventListener('wheel', function (e) {
 function normP(p) {
     const k = toolPress[tool] !== undefined ? toolPress[tool] : 1;
     if (k === 0) return 1; // нажим отключён — все точки одинаковые
-    if (p === undefined || p === null || p <= 0) p = 1;
+    if (p === undefined || p === null || p <= 0) p = 0.5;
     const v = Math.min(1, 0.12 + 0.88 * Math.pow(p, 0.8));
     return Math.max(0.02, Math.min(1, v * k));
 }
