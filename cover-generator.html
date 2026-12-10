@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Suver Pro — Генератор обложки</title>
+<style>
+    body {
+        margin: 0;
+        padding: 40px;
+        background: #0a0d18;
+        color: #e8eaf2;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 40px;
+    }
+    h1 { color: #feca57; margin: 0; }
+    .hint { color: #9aa1b5; margin-top: -20px; }
+    .preview {
+        border: 1px solid rgba(254, 202, 87, 0.3);
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+    canvas { display: block; }
+    button {
+        padding: 12px 28px;
+        background: linear-gradient(135deg, #feca57, #ffb84d);
+        color: #0a0d18;
+        border: none;
+        border-radius: 10px;
+        font-size: 16px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: transform 0.2s;
+    }
+    button:hover { transform: translateY(-2px); }
+    .item { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+</style>
+</head>
+<body>
+
+<h1>🐧 Suver Pro — Генератор обложки</h1>
+<p class="hint">Нажми кнопку — скачается готовый PNG нужного размера</p>
+
+<div class="item">
+    <div class="preview"><canvas id="cover" width="1590" height="530"></canvas></div>
+    <button onclick="download('cover', 'suverpro-cover-vk.png')">⬇ Скачать обложку VK (1590×530)</button>
+</div>
+
+<div class="item">
+    <div class="preview"><canvas id="avatar" width="1080" height="1080"></canvas></div>
+    <button onclick="download('avatar', 'suverpro-avatar.png')">⬇ Скачать аватар (1080×1080)</button>
+</div>
+
+<script>
+// === SVG пингвина (оригинальный) ===
+const penguinSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="530" height="530" viewBox="0 0 530 530"><g transform="translate(0,530) scale(0.1,-0.1)" stroke="none"><path fill="#ffffff" d="M490 5293 c-8 -2 -62 -27 -119 -55 -81 -39 -119 -65 -177 -120 -63 -61 -82 -87 -131 -187 l-58 -116 0 -2165 0 -2165 58 -116 c49 -100 68 -126 131 -187 58 -55 97 -82 182 -124 l109 -53 2165 0 2165 0 109 53 c85 42 124 69 182 124 63 61 82 87 131 187 l58 116 0 2165 0 2165 -58 116 c-49 100 -68 126 -131 187 -58 55 -97 82 -182 124 l-109 53 -2155 2 c-1185 1 -2162 -1 -2170 -4z m2510 -158 c547 -84 1028 -324 1405 -699 392 -391 633 -875 721 -1446 25 -161 25 -519 0 -680 -44 -285 -114 -515 -231 -758 -381 -788 -1139 -1317 -2009 -1401 -843 -82 -1700 295 -2210 974 -114 151 -177 254 -262 430 -341 702 -337 1504 11 2210 131 267 275 467 484 675 404 401 924 644 1516 710 116 13 452 4 575 -15z"/><path fill="#0c101f" d="M2414 5080 c-573 -60 -1085 -308 -1491 -721 -136 -139 -183 -197 -291 -359 -109 -161 -210 -371 -274 -563 -85 -258 -115 -432 -125 -712 -14 -417 66 -789 248 -1155 344 -694 954 -1165 1704 -1315 168 -33 289 -45 472 -45 641 0 1221 237 1687 690 386 375 626 841 708 1375 29 193 32 568 5 730 -62 371 -192 710 -384 1000 -377 569 -975 952 -1648 1056 -147 23 -478 33 -611 19z m1866 -687 c0 -5 -19 -16 -43 -26 -75 -31 -223 -133 -295 -204 -116 -114 -206 -270 -265 -458 -62 -199 -82 -370 -102 -883 -21 -535 -38 -699 -101 -931 -160 -592 -626 -915 -1451 -1005 -106 -12 -247 -16 -560 -16 -367 0 -464 5 -443 23 3 2 48 33 100 68 117 79 261 216 346 329 35 47 91 139 124 205 131 265 184 506 235 1072 32 353 50 490 81 633 63 282 140 455 284 633 238 296 666 482 1265 551 129 15 825 22 825 9z"/></g></svg>`;
+
+// === Загружаем SVG как Image ===
+const penguinImg = new Image();
+const svgBlob = new Blob([penguinSVG], {type: 'image/svg+xml;charset=utf-8'});
+const url = URL.createObjectURL(svgBlob);
+penguinImg.onload = () => {
+    drawCover();
+    drawAvatar();
+    URL.revokeObjectURL(url);
+};
+penguinImg.src = url;
+
+// === Утилита: скруглённый прямоугольник ===
+function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+}
+
+// === ОБЛОЖКА VK 1590×530 ===
+function drawCover() {
+    const c = document.getElementById('cover');
+    const ctx = c.getContext('2d');
+    const W = 1590, H = 530;
+
+    // Фон — градиент
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, '#0a0d18');
+    grad.addColorStop(1, '#121830');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Свечение
+    const glow = ctx.createRadialGradient(W*0.75, H*0.3, 0, W*0.75, H*0.3, 400);
+    glow.addColorStop(0, 'rgba(254, 202, 87, 0.15)');
+    glow.addColorStop(1, 'rgba(254, 202, 87, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+
+    // === Логотип: просто рисуем SVG целиком ===
+    const logoSize = 300;
+    const logoX = 150, logoY = (H - logoSize) / 2;
+    ctx.drawImage(penguinImg, logoX, logoY, logoSize, logoSize);
+
+    // Текст
+    const textX = logoX + logoSize + 60;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 90px -apple-system, sans-serif';
+    const suverWidth = ctx.measureText('Suver').width;
+    ctx.fillText('Suver', textX, H/2 - 40);
+    ctx.fillStyle = '#feca57';
+    ctx.fillText('Pro', textX + suverWidth + 12, H/2 - 40);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 52px -apple-system, sans-serif';
+    ctx.fillText('СТУДИЯ КОМИКСОВ', textX, H/2 + 30);
+
+    ctx.fillStyle = '#9aa1b5';
+    ctx.font = '32px -apple-system, sans-serif';
+    ctx.fillText('в твоём браузере  ·  suver.pro', textX, H/2 + 85);
+}
+// === АВАТАР 1080×1080 ===
+function drawAvatar() {
+    const c = document.getElementById('avatar');
+    const ctx = c.getContext('2d');
+    const W = 1080, H = 1080;
+    const cx = W/2, cy = H/2;
+
+    // Фон
+    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, W);
+    grad.addColorStop(0, '#1a1f2e');
+    grad.addColorStop(1, '#0a0d18');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Белый круг
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 18;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 420, 0, Math.PI*2);
+    ctx.stroke();
+
+    // Пингвин большой
+    const penguinSize = 620;
+    ctx.drawImage(penguinImg, cx - penguinSize/2, cy - penguinSize/2, penguinSize, penguinSize);
+
+    // Amber свечение снизу
+    const glow = ctx.createRadialGradient(cx, cy + 300, 0, cx, cy + 300, 400);
+    glow.addColorStop(0, 'rgba(254, 202, 87, 0.3)');
+    glow.addColorStop(1, 'rgba(254, 202, 87, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+}
+
+// === Скачивание ===
+function download(id, name) {
+    const c = document.getElementById(id);
+    const link = document.createElement('a');
+    link.download = name;
+    link.href = c.toDataURL('image/png');
+    link.click();
+}
+</script>
+
+</body>
+</html>
