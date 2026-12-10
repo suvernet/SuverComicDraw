@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Suver Pro — Рисовалка</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* Стили только для рисовалки */
+        .draw-app {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            background: #1a1a1a;
+        }
+        .toolbar {
+            display: flex;
+            gap: 1rem;
+            padding: 1rem;
+            background: #2a2a2a;
+            border-bottom: 1px solid #3a3a3a;
+            align-items: center;
+        }
+        .tool-btn {
+            padding: 0.6rem 1.2rem;
+            background: #3a3a3a;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            transition: background 0.2s;
+        }
+        .tool-btn:hover { background: #4a4a4a; }
+        .tool-btn.active { background: var(--amber); color: var(--bg0); }
+        .canvas-container {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 2rem;
+        }
+        #canvas {
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body>
+    <div class="draw-app">
+        <header class="toolbar">
+            <a href="/" class="logo" style="margin-right: 2rem;">
+                <i data-lucide="pen-tool"></i>
+                <span>Suver<b>Pro</b></span>
+            </a>
+            <button class="tool-btn active" id="brushBtn">Кисть</button>
+            <button class="tool-btn" id="eraserBtn">Ластик</button>
+            <input type="color" id="colorPicker" value="#000000" style="width: 50px; height: 40px; border: none; border-radius: 8px; cursor: pointer;">
+            <button class="tool-btn" id="clearBtn">Очистить</button>
+            <button class="tool-btn" id="saveBtn">Сохранить PNG</button>
+        </header>
+        <div class="canvas-container">
+            <div id="canvas"></div>
+        </div>
+    </div>
+
+    <!-- Konva.js -->
+    <script src="https://unpkg.com/konva@9/konva.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+    
+    <script>
+        // Инициализация иконок
+        lucide.createIcons();
+
+        // Параметры canvas
+        const width = 1200;
+        const height = 800;
+
+        // Создаём сцену Konva
+        const stage = new Konva.Stage({
+            container: 'canvas',
+            width: width,
+            height: height,
+        });
+
+        // Слой для рисования
+        const layer = new Konva.Layer();
+        stage.add(layer);
+
+        // Текущий инструмент
+        let currentTool = 'brush';
+        let currentColor = '#000000';
+        let isDrawing = false;
+        let lastLine;
+
+        // Кисть
+        const brushBtn = document.getElementById('brushBtn');
+        const eraserBtn = document.getElementById('eraserBtn');
+        const colorPicker = document.getElementById('colorPicker');
+        const clearBtn = document.getElementById('clearBtn');
+        const saveBtn = document.getElementById('saveBtn');
+
+        brushBtn.addEventListener('click', () => {
+            currentTool = 'brush';
+            brushBtn.classList.add('active');
+            eraserBtn.classList.remove('active');
+        });
+
+        eraserBtn.addEventListener('click', () => {
+            currentTool = 'eraser';
+            eraserBtn.classList.add('active');
+            brushBtn.classList.remove('active');
+        });
+
+        colorPicker.addEventListener('input', (e) => {
+            currentColor = e.target.value;
+        });
+
+        clearBtn.addEventListener('click', () => {
+            if (confirm('Очистить холст?')) {
+                layer.destroyChildren();
+                layer.draw();
+            }
+        });
+
+        saveBtn.addEventListener('click', () => {
+            const dataURL = stage.toDataURL();
+            const link = document.createElement('a');
+            link.download = 'suver-drawing.png';
+            link.href = dataURL;
+            link.click();
+        });
+
+        // Рисование мышью (пока без давления)
+        stage.on('mousedown touchstart', (e) => {
+            isDrawing = true;
+            const pos = stage.getPointerPosition();
+            
+            lastLine = new Konva.Line({
+                stroke: currentTool === 'eraser' ? '#ffffff' : currentColor,
+                strokeWidth: currentTool === 'eraser' ? 20 : 5,
+                globalCompositeOperation: currentTool === 'eraser' ? 'destination-out' : 'source-over',
+                lineCap: 'round',
+                lineJoin: 'round',
+                points: [pos.x, pos.y],
+            });
+            
+            layer.add(lastLine);
+        });
+
+        stage.on('mousemove touchmove', (e) => {
+            if (!isDrawing) return;
+            
+            const pos = stage.getPointerPosition();
+            const newPoints = lastLine.points().concat([pos.x, pos.y]);
+            lastLine.points(newPoints);
+            layer.batchDraw();
+        });
+
+        stage.on('mouseup touchend', () => {
+            isDrawing = false;
+        });
+
+        // TODO: Неделя 2, День 2 — добавим поддержку давления пера XP-Pen
+        console.log('Suver Pro Draw v0.1 — Konva.js подключён!');
+    </script>
+</body>
+</html>
