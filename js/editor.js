@@ -447,7 +447,7 @@ function updateColorFromHSL() {
     satLightEl.style.background = `hsl(${currentHue}, 100%, 50%)`;
     satLightCursor.style.left = currentSat + '%';
     satLightCursor.style.top = (100 - currentLight) + '%';
-    hueCursor.style.top = (100 - (currentHue / 360) * 100) + '%';
+    hueCursor.style.top = ((currentHue / 360) * 100) + '%';
     updateProperties();
 }
 
@@ -513,7 +513,7 @@ hueSliderEl.addEventListener('mousedown', function (e) {
     isDraggingHue = true;
     const rect = hueSliderEl.getBoundingClientRect();
     const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-    currentHue = Math.round((1 - y) * 360);
+    currentHue = Math.round(y * 360);
     updateColorFromHSL();
 });
 
@@ -522,7 +522,7 @@ document.addEventListener('mousemove', function (e) {
     if (isDraggingHue) {
         const rect = hueSliderEl.getBoundingClientRect();
         const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-        currentHue = Math.round((1 - y) * 360);
+        currentHue = Math.round(y * 360);
         updateColorFromHSL();
     }
 });
@@ -761,7 +761,7 @@ function updateProperties() {
         text: 'Текст',
     };
     document.getElementById('currentTool').textContent = toolNames[currentTool] || currentTool;
-    document.getElementById('currentColor').textContent = currentColor;
+    // document.getElementById('currentColor').textContent = currentColor;
     document.getElementById('currentThickness').textContent = currentThickness;
 }
 
