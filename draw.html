@@ -3,156 +3,456 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Suver Pro — Рисовалка</title>
-    <link rel="stylesheet" href="style.css">
+    <title>Suver Pro Editor — студия комиксов</title>
     <style>
-        /* Стили только для рисовалки */
-        .draw-app {
+        :root {
+            --bg-dark: #0a0d18;
+            --bg-panel: #121830;
+            --bg-tool: #1a1f2e;
+            --border: rgba(255,255,255,0.08);
+            --amber: #feca57;
+            --coral: #ff6b6b;
+            --text: #e8eaf2;
+            --muted: #9aa1b5;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: var(--bg-dark);
+            color: var(--text);
+            height: 100vh;
             display: flex;
             flex-direction: column;
-            height: 100vh;
-            background: #1a1a1a;
+            overflow: hidden;
         }
-        .toolbar {
+
+        .topbar {
             display: flex;
-            gap: 1rem;
-            padding: 1rem;
-            background: #2a2a2a;
-            border-bottom: 1px solid #3a3a3a;
             align-items: center;
+            justify-content: space-between;
+            padding: 0.7rem 1.2rem;
+            background: var(--bg-panel);
+            border-bottom: 1px solid var(--border);
+            height: 56px;
         }
-        .tool-btn {
-            padding: 0.6rem 1.2rem;
-            background: #3a3a3a;
-            color: #fff;
-            border: none;
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            font-size: 1.1rem;
+            font-weight: 300;
+            color: var(--text);
+            text-decoration: none;
+        }
+        .logo b { color: var(--amber); font-weight: 800; }
+        .logo svg { width: 28px; height: 28px; }
+
+        .project-name {
+            background: transparent;
+            border: 1px solid transparent;
+            color: var(--text);
+            font-size: 1rem;
+            padding: 0.4rem 0.8rem;
+            border-radius: 6px;
+            min-width: 200px;
+            text-align: center;
+            transition: border-color 0.2s;
+        }
+        .project-name:hover, .project-name:focus {
+            border-color: var(--border);
+            outline: none;
+        }
+
+        .top-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+        .icon-btn {
+            width: 36px; height: 36px;
+            background: var(--bg-tool);
+            border: 1px solid var(--border);
             border-radius: 8px;
+            color: var(--muted);
             cursor: pointer;
-            font-size: 0.95rem;
-            transition: background 0.2s;
-        }
-        .tool-btn:hover { background: #4a4a4a; }
-        .tool-btn.active { background: var(--amber); color: var(--bg0); }
-        .canvas-container {
-            flex: 1;
             display: flex;
-            justify-content: center;
             align-items: center;
-            padding: 2rem;
+            justify-content: center;
+            transition: all 0.2s;
         }
-        #canvas {
-            background: #fff;
+        .icon-btn:hover { color: var(--amber); border-color: var(--amber); }
+        .icon-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+        .icon-btn svg { width: 18px; height: 18px; }
+
+        .btn-share {
+            background: linear-gradient(135deg, var(--amber), #ffb84d);
+            color: var(--bg-dark);
+            border: none;
+            padding: 0.5rem 1rem;
             border-radius: 8px;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.9rem;
+        }
+        .btn-share:hover { transform: translateY(-1px); }
+
+        .workspace {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .tools {
+            width: 72px;
+            background: var(--bg-panel);
+            border-right: 1px solid var(--border);
+            padding: 0.8rem 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.4rem;
+            overflow-y: auto;
+        }
+
+        .tool-btn {
+            width: 52px; height: 52px;
+            background: var(--bg-tool);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: var(--muted);
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.2rem;
+            font-size: 0.65rem;
+            transition: all 0.2s;
+        }
+        .tool-btn svg { width: 22px; height: 22px; }
+        .tool-btn:hover { color: var(--text); border-color: var(--border); }
+        .tool-btn.active {
+            color: var(--amber);
+            border-color: var(--amber);
+            background: rgba(254, 202, 87, 0.08);
+        }
+
+        .tool-separator {
+            width: 40px;
+            height: 1px;
+            background: var(--border);
+            margin: 0.3rem 0;
+        }
+
+        .color-picker-wrap {
+            width: 52px;
+            height: 52px;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 2px solid var(--border);
+            cursor: pointer;
+        }
+        .color-picker-wrap input {
+            width: 100%; height: 100%;
+            border: none;
+            cursor: pointer;
+            padding: 0;
+        }
+
+        .thickness-wrap {
+            width: 52px;
+            padding: 0 0.5rem;
+        }
+        .thickness-wrap input {
+            width: 100%;
+            accent-color: var(--amber);
+        }
+        .thickness-label {
+            font-size: 0.6rem;
+            color: var(--muted);
+            text-align: center;
+            margin-top: 0.2rem;
+        }
+
+        .canvas-area {
+            flex: 1;
+            background: 
+                radial-gradient(circle at 50% 50%, rgba(254,202,87,0.03), transparent 70%),
+                var(--bg-dark);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            overflow: auto;
+        }
+
+        #canvas-container {
+            background: #ffffff;
+            border-radius: 8px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+        }
+
+        .properties {
+            width: 220px;
+            background: var(--bg-panel);
+            border-left: 1px solid var(--border);
+            padding: 1rem;
+            overflow-y: auto;
+        }
+        .prop-section {
+            margin-bottom: 1.2rem;
+        }
+        .prop-title {
+            font-size: 0.75rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 0.6rem;
+        }
+        .prop-value {
+            font-size: 0.9rem;
+            color: var(--text);
+        }
+
+        .pages-bar {
+            height: 90px;
+            background: var(--bg-panel);
+            border-top: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            padding: 0 1rem;
+            gap: 0.6rem;
+            overflow-x: auto;
+        }
+
+        .page-thumb {
+            width: 60px;
+            height: 70px;
+            background: var(--bg-tool);
+            border: 2px solid var(--border);
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            color: var(--muted);
+            flex-shrink: 0;
+            transition: all 0.2s;
+            position: relative;
+        }
+        .page-thumb:hover { border-color: var(--border); }
+        .page-thumb.active {
+            border-color: var(--amber);
+            color: var(--amber);
+        }
+        .page-thumb .page-num {
+            position: absolute;
+            bottom: 3px;
+            right: 5px;
+            font-size: 0.6rem;
+        }
+
+        .add-page {
+            width: 60px;
+            height: 70px;
+            background: transparent;
+            border: 2px dashed var(--border);
+            border-radius: 6px;
+            color: var(--muted);
+            cursor: pointer;
+            font-size: 1.5rem;
+            flex-shrink: 0;
+            transition: all 0.2s;
+        }
+        .add-page:hover {
+            border-color: var(--amber);
+            color: var(--amber);
+        }
+
+        @media (max-width: 768px) {
+            .properties { display: none; }
+            .tools { width: 60px; }
+            .tool-btn { width: 44px; height: 44px; }
         }
     </style>
 </head>
 <body>
-    <div class="draw-app">
-        <header class="toolbar">
-            <a href="/" class="logo" style="margin-right: 2rem;">
-                <i data-lucide="pen-tool"></i>
-                <span>Suver<b>Pro</b></span>
-            </a>
-            <button class="tool-btn active" id="brushBtn">Кисть</button>
-            <button class="tool-btn" id="eraserBtn">Ластик</button>
-            <input type="color" id="colorPicker" value="#000000" style="width: 50px; height: 40px; border: none; border-radius: 8px; cursor: pointer;">
-            <button class="tool-btn" id="clearBtn">Очистить</button>
-            <button class="tool-btn" id="saveBtn">Сохранить PNG</button>
-        </header>
-        <div class="canvas-container">
-            <div id="canvas"></div>
+
+    <header class="topbar">
+        <a href="/" class="logo">
+            <svg viewBox="0 0 530 530" xmlns="http://www.w3.org/2000/svg">
+                <g transform="translate(0,530) scale(0.1,-0.1)" fill="#ffffff" stroke="none">
+                    <path d="M490 5293 c-8 -2 -62 -27 -119 -55 -81 -39 -119 -65 -177 -120 -63 -61 -82 -87 -131 -187 l-58 -116 0 -2165 0 -2165 58 -116 c49 -100 68 -126 131 -187 58 -55 97 -82 182 -124 l109 -53 2165 0 2165 0 109 53 c85 42 124 69 182 124 63 61 82 87 131 187 l58 116 0 2165 0 2165 -58 116 c-49 100 -68 126 -131 187 -58 55 -97 82 -182 124 l-109 53 -2155 2 c-1185 1 -2162 -1 -2170 -4z m2510 -158 c547 -84 1028 -324 1405 -699 392 -391 633 -875 721 -1446 25 -161 25 -519 0 -680 -44 -285 -114 -515 -231 -758 -381 -788 -1139 -1317 -2009 -1401 -843 -82 -1700 295 -2210 974 -114 151 -177 254 -262 430 -341 702 -337 1504 11 2210 131 267 275 467 484 675 404 401 924 644 1516 710 116 13 452 4 575 -15z"/>
+                    <path d="M2414 5080 c-573 -60 -1085 -308 -1491 -721 -136 -139 -183 -197 -291 -359 -109 -161 -210 -371 -274 -563 -85 -258 -115 -432 -125 -712 -14 -417 66 -789 248 -1155 344 -694 954 -1165 1704 -1315 168 -33 289 -45 472 -45 641 0 1221 237 1687 690 386 375 626 841 708 1375 29 193 32 568 5 730 -62 371 -192 710 -384 1000 -377 569 -975 952 -1648 1056 -147 23 -478 33 -611 19z m1866 -687 c0 -5 -19 -16 -43 -26 -75 -31 -223 -133 -295 -204 -116 -114 -206 -270 -265 -458 -62 -199 -82 -370 -102 -883 -21 -535 -38 -699 -101 -931 -160 -592 -626 -915 -1451 -1005 -106 -12 -247 -16 -560 -16 -367 0 -464 5 -443 23 3 2 48 33 100 68 117 79 261 216 346 329 35 47 91 139 124 205 131 265 184 506 235 1072 32 353 50 490 81 633 63 282 140 455 284 633 238 296 666 482 1265 551 129 15 825 22 825 9z"/>
+                </g>
+            </svg>
+            <span>Suver<b>Pro</b></span>
+        </a>
+
+        <input type="text" class="project-name" value="Мой комикс" id="projectName">
+
+        <div class="top-actions">
+            <button class="icon-btn" id="undoBtn" title="Отменить (Ctrl+Z)" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>
+            </button>
+            <button class="icon-btn" id="redoBtn" title="Повторить (Ctrl+Y)" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 15-6.7L21 13"/></svg>
+            </button>
+            <button class="icon-btn" id="saveBtn" title="Сохранить PNG">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            </button>
+            <button class="btn-share" id="shareBtn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                Поделиться
+            </button>
         </div>
+    </header>
+
+    <div class="workspace">
+
+        <aside class="tools">
+            <button class="tool-btn active" data-tool="brush" title="Кисть">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg>
+                <span>Кисть</span>
+            </button>
+
+            <button class="tool-btn" data-tool="eraser" title="Ластик">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+                <span>Ластик</span>
+            </button>
+
+            <div class="tool-separator"></div>
+
+            <button class="tool-btn" data-tool="panel" title="Панель">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+                <span>Панель</span>
+            </button>
+
+            <button class="tool-btn" data-tool="text" title="Текст">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9.5" y1="20" x2="14.5" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+                <span>Текст</span>
+            </button>
+
+            <div class="tool-separator"></div>
+
+            <div class="color-picker-wrap" title="Цвет">
+                <input type="color" id="colorPicker" value="#000000">
+            </div>
+
+            <div class="thickness-wrap">
+                <input type="range" id="thickness" min="1" max="30" value="4">
+                <div class="thickness-label"><span id="thicknessVal">4</span>px</div>
+            </div>
+        </aside>
+
+        <main class="canvas-area">
+            <div id="canvas-container"></div>
+        </main>
+
+        <aside class="properties">
+            <div class="prop-section">
+                <div class="prop-title">Инструмент</div>
+                <div class="prop-value" id="currentTool">Кисть</div>
+            </div>
+            <div class="prop-section">
+                <div class="prop-title">Цвет</div>
+                <div class="prop-value" id="currentColor">#000000</div>
+            </div>
+            <div class="prop-section">
+                <div class="prop-title">Толщина</div>
+                <div class="prop-value"><span id="currentThickness">4</span> px</div>
+            </div>
+            <div class="prop-section">
+                <div class="prop-title">Размер холста</div>
+                <div class="prop-value">1200 × 800</div>
+            </div>
+            <div class="prop-section">
+                <div class="prop-title">Страница</div>
+                <div class="prop-value"><span id="currentPage">1</span> из <span id="totalPages">1</span></div>
+            </div>
+        </aside>
     </div>
 
-    <!-- Konva.js -->
+    <div class="pages-bar" id="pagesBar">
+        <div class="page-thumb active" data-page="1">
+            <span>Стр 1</span>
+            <span class="page-num">1</span>
+        </div>
+        <button class="add-page" id="addPageBtn" title="Добавить страницу">+</button>
+    </div>
+
     <script src="https://unpkg.com/konva@9/konva.min.js"></script>
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
-    
+
     <script>
-        // Инициализация иконок
-        lucide.createIcons();
+        const CANVAS_W = 1200;
+        const CANVAS_H = 800;
 
-        // Параметры canvas
-        const width = 1200;
-        const height = 800;
+        let currentTool = 'brush';
+        let currentColor = '#000000';
+        let currentThickness = 4;
+        let isDrawing = false;
+        let lastLine = null;
+        let history = [];
+        let historyStep = -1;
 
-        // Создаём сцену Konva
         const stage = new Konva.Stage({
-            container: 'canvas',
-            width: width,
-            height: height,
+            container: 'canvas-container',
+            width: CANVAS_W,
+            height: CANVAS_H,
         });
 
-        // Слой для рисования
         const layer = new Konva.Layer();
         stage.add(layer);
 
-        // Текущий инструмент
-        let currentTool = 'brush';
-        let currentColor = '#000000';
-        let isDrawing = false;
-        let lastLine;
+        saveHistory();
 
-        // Кисть
-        const brushBtn = document.getElementById('brushBtn');
-        const eraserBtn = document.getElementById('eraserBtn');
+        document.querySelectorAll('.tool-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentTool = btn.dataset.tool;
+                updateProperties();
+            });
+        });
+
         const colorPicker = document.getElementById('colorPicker');
-        const clearBtn = document.getElementById('clearBtn');
-        const saveBtn = document.getElementById('saveBtn');
-
-        brushBtn.addEventListener('click', () => {
-            currentTool = 'brush';
-            brushBtn.classList.add('active');
-            eraserBtn.classList.remove('active');
-        });
-
-        eraserBtn.addEventListener('click', () => {
-            currentTool = 'eraser';
-            eraserBtn.classList.add('active');
-            brushBtn.classList.remove('active');
-        });
+        const thickness = document.getElementById('thickness');
+        const thicknessVal = document.getElementById('thicknessVal');
 
         colorPicker.addEventListener('input', (e) => {
             currentColor = e.target.value;
+            updateProperties();
         });
 
-        clearBtn.addEventListener('click', () => {
-            if (confirm('Очистить холст?')) {
-                layer.destroyChildren();
-                layer.draw();
-            }
+        thickness.addEventListener('input', (e) => {
+            currentThickness = parseInt(e.target.value);
+            thicknessVal.textContent = currentThickness;
+            updateProperties();
         });
 
-        saveBtn.addEventListener('click', () => {
-            const dataURL = stage.toDataURL();
-            const link = document.createElement('a');
-            link.download = 'suver-drawing.png';
-            link.href = dataURL;
-            link.click();
-        });
-
-        // Рисование мышью (пока без давления)
         stage.on('mousedown touchstart', (e) => {
+            if (currentTool !== 'brush' && currentTool !== 'eraser') return;
             isDrawing = true;
             const pos = stage.getPointerPosition();
-            
             lastLine = new Konva.Line({
                 stroke: currentTool === 'eraser' ? '#ffffff' : currentColor,
-                strokeWidth: currentTool === 'eraser' ? 20 : 5,
+                strokeWidth: currentThickness,
                 globalCompositeOperation: currentTool === 'eraser' ? 'destination-out' : 'source-over',
                 lineCap: 'round',
                 lineJoin: 'round',
                 points: [pos.x, pos.y],
             });
-            
             layer.add(lastLine);
         });
 
         stage.on('mousemove touchmove', (e) => {
             if (!isDrawing) return;
-            
             const pos = stage.getPointerPosition();
             const newPoints = lastLine.points().concat([pos.x, pos.y]);
             lastLine.points(newPoints);
@@ -160,11 +460,120 @@
         });
 
         stage.on('mouseup touchend', () => {
-            isDrawing = false;
+            if (isDrawing) {
+                isDrawing = false;
+                saveHistory();
+            }
         });
 
-        // TODO: Неделя 2, День 2 — добавим поддержку давления пера XP-Pen
-        console.log('Suver Pro Draw v0.1 — Konva.js подключён!');
+        function saveHistory() {
+            historyStep++;
+            history = history.slice(0, historyStep);
+            history.push(layer.toJSON());
+            updateUndoRedoButtons();
+        }
+
+        function undo() {
+            if (historyStep > 0) {
+                historyStep--;
+                restoreHistory();
+            }
+        }
+
+        function redo() {
+            if (historyStep < history.length - 1) {
+                historyStep++;
+                restoreHistory();
+            }
+        }
+
+        function restoreHistory() {
+            layer.destroyChildren();
+            const saved = Konva.Node.create(history[historyStep]);
+            saved.getChildren().forEach(child => child.moveTo(layer));
+            layer.draw();
+            updateUndoRedoButtons();
+        }
+
+        function updateUndoRedoButtons() {
+            document.getElementById('undoBtn').disabled = historyStep <= 0;
+            document.getElementById('redoBtn').disabled = historyStep >= history.length - 1;
+        }
+
+        document.getElementById('undoBtn').addEventListener('click', undo);
+        document.getElementById('redoBtn').addEventListener('click', redo);
+
+        document.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+                e.preventDefault();
+                undo();
+            }
+            if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.shiftKey && e.key === 'Z'))) {
+                e.preventDefault();
+                redo();
+            }
+        });
+
+        document.getElementById('saveBtn').addEventListener('click', () => {
+            const dataURL = stage.toDataURL({ pixelRatio: 2 });
+            const img = new Image();
+            img.onload = () => {
+                const tempCanvas = document.createElement('canvas');
+                tempCanvas.width = img.width;
+                tempCanvas.height = img.height;
+                const ctx = tempCanvas.getContext('2d');
+                ctx.drawImage(img, 0, 0);
+
+                const wmH = 50;
+                const wmY = img.height - wmH;
+                ctx.fillStyle = 'rgba(10, 13, 24, 0.85)';
+                ctx.fillRect(0, wmY, img.width, wmH);
+
+                ctx.fillStyle = '#feca57';
+                ctx.font = 'bold 22px -apple-system, sans-serif';
+                ctx.fillText('Создано в Suver Pro', 20, wmY + 32);
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '20px -apple-system, sans-serif';
+                ctx.fillText('suver.pro', img.width - 110, wmY + 32);
+
+                const link = document.createElement('a');
+                link.download = (document.getElementById('projectName').value || 'comic') + '.png';
+                link.href = tempCanvas.toDataURL('image/png');
+                link.click();
+            };
+            img.src = dataURL;
+        });
+
+        document.getElementById('shareBtn').addEventListener('click', () => {
+            alert('Скоро: публикация в ВК и ТГ в один клик!\n\nА пока — сохрани PNG и поделись вручную.');
+        });
+
+        let pageCount = 1;
+        document.getElementById('addPageBtn').addEventListener('click', () => {
+            pageCount++;
+            const thumb = document.createElement('div');
+            thumb.className = 'page-thumb';
+            thumb.dataset.page = pageCount;
+            thumb.innerHTML = `<span>Стр ${pageCount}</span><span class="page-num">${pageCount}</span>`;
+            document.getElementById('addPageBtn').before(thumb);
+            document.getElementById('totalPages').textContent = pageCount;
+            alert(`Страница ${pageCount} добавлена!\n\n(В MVP пока одна общая сцена — полноценные страницы добавим на следующем этапе)`);
+        });
+
+        function updateProperties() {
+            const toolNames = {
+                brush: 'Кисть',
+                eraser: 'Ластик',
+                panel: 'Панель',
+                text: 'Текст'
+            };
+            document.getElementById('currentTool').textContent = toolNames[currentTool] || currentTool;
+            document.getElementById('currentColor').textContent = currentColor;
+            document.getElementById('currentThickness').textContent = currentThickness;
+        }
+
+        console.log('Suver Pro Editor v1.0 loaded');
     </script>
 </body>
 </html>
