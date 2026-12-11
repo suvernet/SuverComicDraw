@@ -12,6 +12,12 @@ let history = [];
 let historyStep = -1;
 let panelStates = [];
 let selectedPanelIndex = -1;
+// Цветовой picker
+let currentHue = 0;
+let currentSat = 0;
+let currentLight = 0;
+let recentColors = [];
+const MAX_RECENT = 8;
 
 const stage = new Konva.Stage({
     container: 'canvas-container',
@@ -389,20 +395,165 @@ function updateCursor() {
 }
 
 // === ЦВЕТ И ТОЛЩИНА ===
-const colorPicker = document.getElementById('colorPicker');
+// === ЦВЕТОВОЙ PICKER ===
+const satLightEl = document.getElementById('colorSatLight');
+const hueSliderEl = document.getElementById('colorHueSlider');
+const satLightCursor = document.getElementById('satLightCursor');
+const hueCursor = document.getElementById('hueCursor');
+const colorCurrentSwatch = document.getElementById('colorCurrentSwatch');
+const colorHexInput = document.getElementById('colorHexInput');
+const colorRecentEl = document.getElementById('colorRecent');
+const colorPresetsEl = document.getElementById('colorPresets');
+
+const PRESETS = ['#000000', '#ffffff', '#808080', '#feca57', '#ff6b6b', '#48dbfb', '#1dd1a1', '#f368e0'];
+
+function hslToHex(h, s, l) {
+    s /= 100;
+    l /= 100;
+    const a = s * Math.min(l, 1 - l);
+    const f = n => {
+        const k = (n + h / 30) % 12;
+        const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+        return Math.round(255 * color).toString(16).padStart(2, '0');
+    };
+    return '#' + f(0) + f(8) + f(4);
+}
+
+function hexToHsl(hex) {
+    let r = parseInt(hex.slice(1, 3), 16) / 255;
+    let g = parseInt(hex.slice(3, 5), 16) / 255;
+    let b = parseInt(hex.slice(5, 7), 16) / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    let h, s, l = (max + min) / 2;
+    if (max === min) {
+        h = s = 0;
+    } else {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        switch (max) {
+            case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+            case g: h = ((b - r) / d + 2) / 6; break;
+            case b: h = ((r - g) / d + 4) / 6; break;
+        }
+    }
+    return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
+}
+
+function updateColorFromHSL() {
+    const hex = hslToHex(currentHue, currentSat, currentLight);
+    currentColor = hex;
+    colorCurrentSwatch.style.background = hex;
+    colorHexInput.value = hex;
+    satLightEl.style.background = `hsl(${currentHue}, 100%, 50%)`;
+    satLightCursor.style.left = currentSat + '%';
+    satLightCursor.style.top = (100 - currentLight) + '%';
+    hueCursor.style.top = (100 - (currentHue / 360) * 100) + '%';
+    updateProperties();
+}
+
+function addRecentColor(hex) {
+    recentColors = recentColors.filter(c => c !== hex);
+    recentColors.unshift(hex);
+    if (recentColors.length > MAX_RECENT) recentColors.pop();
+    renderRecentColors();
+}
+
+function renderRecentColors() {
+    colorRecentEl.innerHTML = '';
+    recentColors.forEach(function (hex) {
+        const sw = document.createElement('div');
+        sw.className = 'color-swatch';
+        sw.style.background = hex;
+        sw.addEventListener('click', function () {
+            const hsl = hexToHsl(hex);
+            currentHue = hsl.h;
+            currentSat = hsl.s;
+            currentLight = hsl.l;
+            updateColorFromHSL();
+        });
+        colorRecentEl.appendChild(sw);
+    });
+}
+
+function renderPresets() {
+    colorPresetsEl.innerHTML = '';
+    PRESETS.forEach(function (hex) {
+        const sw = document.createElement('div');
+        sw.className = 'color-swatch';
+        sw.style.background = hex;
+        sw.addEventListener('click', function () {
+            const hsl = hexToHsl(hex);
+            currentHue = hsl.h;
+            currentSat = hsl.s;
+            currentLight = hsl.l;
+            updateColorFromHSL();
+        });
+        colorPresetsEl.appendChild(sw);
+    });
+}
+
+let isDraggingSatLight = false;
+let isDraggingHue = false;
+
+function handleSatLightMove(e) {
+    const rect = satLightEl.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    currentSat = Math.round(x * 100);
+    currentLight = Math.round((1 - y) * 100);
+    updateColorFromHSL();
+}
+
+satLightEl.addEventListener('mousedown', function (e) {
+    isDraggingSatLight = true;
+    handleSatLightMove(e);
+});
+
+hueSliderEl.addEventListener('mousedown', function (e) {
+    isDraggingHue = true;
+    const rect = hueSliderEl.getBoundingClientRect();
+    const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    currentHue = Math.round((1 - y) * 360);
+    updateColorFromHSL();
+});
+
+document.addEventListener('mousemove', function (e) {
+    if (isDraggingSatLight) handleSatLightMove(e);
+    if (isDraggingHue) {
+        const rect = hueSliderEl.getBoundingClientRect();
+        const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+        currentHue = Math.round((1 - y) * 360);
+        updateColorFromHSL();
+    }
+});
+
+document.addEventListener('mouseup', function () {
+    if (isDraggingSatLight || isDraggingHue) {
+        isDraggingSatLight = false;
+        isDraggingHue = false;
+        addRecentColor(currentColor);
+    }
+});
+
+colorHexInput.addEventListener('change', function () {
+    let hex = colorHexInput.value.trim();
+    if (!hex.startsWith('#')) hex = '#' + hex;
+    if (/^#[0-9a-fA-F]{6}$/.test(hex)) {
+        const hsl = hexToHsl(hex);
+        currentHue = hsl.h;
+        currentSat = hsl.s;
+        currentLight = hsl.l;
+        addRecentColor(hex);
+        updateColorFromHSL();
+    }
+});
+
+updateColorFromHSL();
+renderPresets();
+renderRecentColors();
+
 const thickness = document.getElementById('thickness');
 const thicknessVal = document.getElementById('thicknessVal');
-
-colorPicker.addEventListener('input', function (e) {
-    currentColor = e.target.value;
-    updateProperties();
-});
-
-thickness.addEventListener('input', function (e) {
-    currentThickness = parseInt(e.target.value, 10);
-    thicknessVal.textContent = currentThickness;
-    updateProperties();
-});
 
 // === ИСТОРИЯ ===
 function saveHistory() {

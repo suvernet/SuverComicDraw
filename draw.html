@@ -112,7 +112,22 @@
             </div>
             <div class="prop-section">
                 <div class="prop-title">Цвет</div>
-                <div class="prop-value" id="currentColor">#000000</div>
+                <div class="color-picker-panel">
+                    <div class="color-sat-light" id="colorSatLight">
+                        <div class="color-sat-light-cursor" id="satLightCursor"></div>
+                    </div>
+                    <div class="color-hue-slider" id="colorHueSlider">
+                        <div class="color-hue-cursor" id="hueCursor"></div>
+                    </div>
+                </div>
+                <div class="color-hex-row">
+                    <div class="color-current-swatch" id="colorCurrentSwatch"></div>
+                    <input type="text" class="color-hex-input" id="colorHexInput" value="#000000" maxlength="7">
+                </div>
+                <div class="color-recent-title">Недавние</div>
+                <div class="color-recent" id="colorRecent"></div>
+                <div class="color-recent-title">Пресеты</div>
+                <div class="color-presets" id="colorPresets"></div>
             </div>
             <div class="prop-section">
                 <div class="prop-title">Толщина</div>
