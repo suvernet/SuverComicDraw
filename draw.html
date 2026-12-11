@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Suver Pro Editor — студия комиксов</title>
+    <link rel="icon" type="image/ico" href="/assets/favicon.ico">
+    <link rel="icon" type="image/png" href="/assets/favicon.png">
+    <link rel="apple-touch-icon" href="/assets/favicon.png">
     <link rel="stylesheet" href="css/editor.css">
 
 </head>
@@ -11,12 +14,7 @@
 
     <header class="topbar">
         <a href="/" class="logo">
-            <svg viewBox="0 0 530 530" xmlns="http://www.w3.org/2000/svg">
-                <g transform="translate(0,530) scale(0.1,-0.1)" fill="#ffffff" stroke="none">
-                    <path d="M490 5293 c-8 -2 -62 -27 -119 -55 -81 -39 -119 -65 -177 -120 -63 -61 -82 -87 -131 -187 l-58 -116 0 -2165 0 -2165 58 -116 c49 -100 68 -126 131 -187 58 -55 97 -82 182 -124 l109 -53 2165 0 2165 0 109 53 c85 42 124 69 182 124 63 61 82 87 131 187 l58 116 0 2165 0 2165 -58 116 c-49 100 -68 126 -131 187 -58 55 -97 82 -182 124 l-109 53 -2155 2 c-1185 1 -2162 -1 -2170 -4z m2510 -158 c547 -84 1028 -324 1405 -699 392 -391 633 -875 721 -1446 25 -161 25 -519 0 -680 -44 -285 -114 -515 -231 -758 -381 -788 -1139 -1317 -2009 -1401 -843 -82 -1700 295 -2210 974 -114 151 -177 254 -262 430 -341 702 -337 1504 11 2210 131 267 275 467 484 675 404 401 924 644 1516 710 116 13 452 4 575 -15z"/>
-                    <path d="M2414 5080 c-573 -60 -1085 -308 -1491 -721 -136 -139 -183 -197 -291 -359 -109 -161 -210 -371 -274 -563 -85 -258 -115 -432 -125 -712 -14 -417 66 -789 248 -1155 344 -694 954 -1165 1704 -1315 168 -33 289 -45 472 -45 641 0 1221 237 1687 690 386 375 626 841 708 1375 29 193 32 568 5 730 -62 371 -192 710 -384 1000 -377 569 -975 952 -1648 1056 -147 23 -478 33 -611 19z m1866 -687 c0 -5 -19 -16 -43 -26 -75 -31 -223 -133 -295 -204 -116 -114 -206 -270 -265 -458 -62 -199 -82 -370 -102 -883 -21 -535 -38 -699 -101 -931 -160 -592 -626 -915 -1451 -1005 -106 -12 -247 -16 -560 -16 -367 0 -464 5 -443 23 3 2 48 33 100 68 117 79 261 216 346 329 35 47 91 139 124 205 131 265 184 506 235 1072 32 353 50 490 81 633 63 282 140 455 284 633 238 296 666 482 1265 551 129 15 825 22 825 9z"/>
-                </g>
-            </svg>
+        <img class="img_logo" src="assets/logo.png" alt="logo">
             <span>Suver<b>Pro</b></span>
         </a>
 
@@ -68,6 +66,30 @@
             </button>
 
             <div class="tool-separator"></div>
+
+            <button class="tool-btn" id="template1Btn" title="Одна панель">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
+                <span>1 кадр</span>
+            </button>
+
+            <button class="tool-btn" id="template2Btn" title="Две панели">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="18" rx="1"/><rect x="13" y="3" width="8" height="18" rx="1"/></svg>
+                <span>2 кадра</span>
+            </button>
+
+            <button class="tool-btn" id="template4Btn" title="Сетка 2x2">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>
+                <span>4 кадра</span>
+            </button>
+
+            <button class="tool-btn" id="template9Btn" title="Сетка 3x3">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="10" y="3" width="5" height="5" rx="1"/><rect x="17" y="3" width="5" height="5" rx="1"/><rect x="3" y="10" width="5" height="5" rx="1"/><rect x="10" y="10" width="5" height="5" rx="1"/><rect x="17" y="10" width="5" height="5" rx="1"/><rect x="3" y="17" width="5" height="5" rx="1"/><rect x="10" y="17" width="5" height="5" rx="1"/><rect x="17" y="17" width="5" height="5" rx="1"/></svg>
+                <span>9 кадров</span>
+            </button>
+
+            <div class="tool-separator"></div>
+
+
 
             <div class="color-picker-wrap" title="Цвет">
                 <input type="color" id="colorPicker" value="#000000">

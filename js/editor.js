@@ -6,9 +6,12 @@ let currentTool = 'brush';
 let currentColor = '#000000';
 let currentThickness = 4;
 let isDrawing = false;
-let lastLine = null;
+let currentLine = null;
+let activePanel = null;
 let history = [];
 let historyStep = -1;
+let panelStates = [];
+let selectedPanelIndex = -1;
 
 const stage = new Konva.Stage({
     container: 'canvas-container',
@@ -16,69 +19,369 @@ const stage = new Konva.Stage({
     height: CANVAS_H,
 });
 
-const layer = new Konva.Layer();
-stage.add(layer);
+const backgroundLayer = new Konva.Layer();
+const panelLayer = new Konva.Layer();
+const drawingLayer = new Konva.Layer();
 
-saveHistory();
+stage.add(backgroundLayer);
+stage.add(panelLayer);
+stage.add(drawingLayer);
 
-document.querySelectorAll('.tool-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-        document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        currentTool = btn.dataset.tool;
-        updateProperties();
+const bgRect = new Konva.Rect({
+    width: CANVAS_W,
+    height: CANVAS_H,
+    fill: '#ffffff',
+});
+backgroundLayer.add(bgRect);
+backgroundLayer.draw();
+
+// === СОСТОЯНИЕ ПАНЕЛЕЙ ===
+function makePanelState(x, y, w, h, color) {
+    return { x, y, w, h, color, lines: [] };
+}
+
+function makeLineState(points, stroke, strokeWidth, composite) {
+    return { points, stroke, strokeWidth, composite };
+}
+
+function clonePanelStates() {
+    return JSON.parse(JSON.stringify(panelStates));
+}
+
+// === РЕНДЕР ПАНЕЛЕЙ ===
+function renderPanels() {
+    panelLayer.destroyChildren();
+    drawingLayer.destroyChildren();
+
+    panelStates.forEach(function (state, index) {
+        // Группа панели
+        const group = new Konva.Group({
+            x: state.x,
+            y: state.y,
+        });
+
+        // Белый фон
+        const fillRect = new Konva.Rect({
+            width: state.w,
+            height: state.h,
+            fill: '#ffffff',
+        });
+        group.add(fillRect);
+
+        // Рамка
+        const borderRect = new Konva.Rect({
+            width: state.w,
+            height: state.h,
+            stroke: state.color,
+            strokeWidth: 3,
+            fill: 'transparent',
+        });
+        group.add(borderRect);
+
+        panelLayer.add(group);
+
+        // Линии рисования внутри панели
+        const lineGroup = new Konva.Group({
+            x: state.x,
+            y: state.y,
+            clipFunc: function (ctx) {
+                ctx.beginPath();
+                ctx.rect(0, 0, state.w, state.h);
+            },
+        });
+
+        state.lines.forEach(function (ln) {
+            const line = new Konva.Line({
+                points: ln.points,
+                stroke: ln.stroke,
+                strokeWidth: ln.strokeWidth,
+                globalCompositeOperation: ln.composite,
+                lineCap: 'round',
+                lineJoin: 'round',
+            });
+            lineGroup.add(line);
+        });
+
+        drawingLayer.add(lineGroup);
     });
-});
 
-const colorPicker = document.getElementById('colorPicker');
-const thickness = document.getElementById('thickness');
-const thicknessVal = document.getElementById('thicknessVal');
+    panelLayer.draw();
+    drawingLayer.draw();
+}
 
-colorPicker.addEventListener('input', (e) => {
-    currentColor = e.target.value;
-    updateProperties();
-});
+// === НАЙТИ ПАНЕЛЬ ПО КООРДИНАТАМ ===
+function findPanelAt(x, y) {
+    for (let i = panelStates.length - 1; i >= 0; i--) {
+        const p = panelStates[i];
+        if (x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h) {
+            return { index: i, state: p };
+        }
+    }
+    return null;
+}
 
-thickness.addEventListener('input', (e) => {
-    currentThickness = parseInt(e.target.value);
-    thicknessVal.textContent = currentThickness;
-    updateProperties();
-});
-
-stage.on('mousedown touchstart', (e) => {
-    if (currentTool !== 'brush' && currentTool !== 'eraser') return;
-    isDrawing = true;
+// === РИСОВАНИЕ (глобальные события) ===
+stage.on('mousedown touchstart', function (e) {
     const pos = stage.getPointerPosition();
-    lastLine = new Konva.Line({
-        stroke: currentTool === 'eraser' ? '#ffffff' : currentColor,
-        strokeWidth: currentThickness,
-        globalCompositeOperation: currentTool === 'eraser' ? 'destination-out' : 'source-over',
-        lineCap: 'round',
-        lineJoin: 'round',
-        points: [pos.x, pos.y],
-    });
-    layer.add(lastLine);
+
+    if (currentTool === 'brush' || currentTool === 'eraser') {
+        const panel = findPanelAt(pos.x, pos.y);
+        if (!panel) {
+            showToast('Сначала создайте панель');
+            return;
+        }
+
+        isDrawing = true;
+        activePanel = panel;
+
+        const localX = pos.x - panel.state.x;
+        const localY = pos.y - panel.state.y;
+
+        const composite = currentTool === 'eraser' ? 'destination-out' : 'source-over';
+        const stroke = currentTool === 'eraser' ? '#ffffff' : currentColor;
+
+        currentLine = new Konva.Line({
+            stroke: stroke,
+            strokeWidth: currentThickness,
+            globalCompositeOperation: composite,
+            lineCap: 'round',
+            lineJoin: 'round',
+            points: [localX, localY],
+        });
+
+        // Находим lineGroup для этой панели
+        const lineGroups = drawingLayer.getChildren();
+        const lineGroup = lineGroups[panel.index];
+        lineGroup.add(currentLine);
+        drawingLayer.draw();
+    }
 });
 
-stage.on('mousemove touchmove', (e) => {
-    if (!isDrawing) return;
+stage.on('mousemove touchmove', function (e) {
+    if (!isDrawing || !currentLine || !activePanel) return;
+
     const pos = stage.getPointerPosition();
-    const newPoints = lastLine.points().concat([pos.x, pos.y]);
-    lastLine.points(newPoints);
-    layer.batchDraw();
+    const localX = pos.x - activePanel.state.x;
+    const localY = pos.y - activePanel.state.y;
+
+    const pts = currentLine.points().concat([localX, localY]);
+    currentLine.points(pts);
+    drawingLayer.batchDraw();
 });
 
-stage.on('mouseup touchend', () => {
-    if (isDrawing) {
-        isDrawing = false;
+stage.on('mouseup touchend', function (e) {
+    if (!isDrawing || !currentLine || !activePanel) return;
+
+    isDrawing = false;
+
+    // Сохраняем линию в состояние панели
+    activePanel.state.lines.push(makeLineState(
+        currentLine.points(),
+        currentLine.stroke(),
+        currentLine.strokeWidth(),
+        currentLine.globalCompositeOperation()
+    ));
+
+    currentLine = null;
+    activePanel = null;
+    saveHistory();
+});
+
+// === ПЕРЕМЕЩЕНИЕ ПАНЕЛЕЙ (только в режиме "Панель") ===
+let isDraggingPanel = false;
+let dragPanelIndex = -1;
+let dragOffsetX = 0;
+let dragOffsetY = 0;
+
+stage.on('mousedown touchstart', function (e) {
+    if (currentTool !== 'panel') return;
+
+    const pos = stage.getPointerPosition();
+    const panel = findPanelAt(pos.x, pos.y);
+
+    if (panel) {
+        isDraggingPanel = true;
+        dragPanelIndex = panel.index;
+        dragOffsetX = pos.x - panel.state.x;
+        dragOffsetY = pos.y - panel.state.y;
+        selectedPanelIndex = panel.index;
+    } else {
+        selectedPanelIndex = -1;
+    }
+});
+
+stage.on('mousemove touchmove', function (e) {
+    if (!isDraggingPanel || dragPanelIndex < 0) return;
+
+    const pos = stage.getPointerPosition();
+    panelStates[dragPanelIndex].x = pos.x - dragOffsetX;
+    panelStates[dragPanelIndex].y = pos.y - dragOffsetY;
+    renderPanels();
+});
+
+stage.on('mouseup touchend', function (e) {
+    if (isDraggingPanel) {
+        isDraggingPanel = false;
+        dragPanelIndex = -1;
         saveHistory();
     }
 });
 
+// === РЕСАЙЗ ПАНЕЛИ (правый нижний угол) ===
+let isResizingPanel = false;
+let resizePanelIndex = -1;
+let resizeStartX = 0;
+let resizeStartY = 0;
+let resizeStartW = 0;
+let resizeStartH = 0;
+
+stage.on('mousedown touchstart', function (e) {
+    if (currentTool !== 'panel' || selectedPanelIndex < 0) return;
+
+    const pos = stage.getPointerPosition();
+    const p = panelStates[selectedPanelIndex];
+    const cornerSize = 20;
+
+    // Проверяем клик по правому нижнему углу
+    if (Math.abs(pos.x - (p.x + p.w)) < cornerSize && Math.abs(pos.y - (p.y + p.h)) < cornerSize) {
+        isResizingPanel = true;
+        resizePanelIndex = selectedPanelIndex;
+        resizeStartX = pos.x;
+        resizeStartY = pos.y;
+        resizeStartW = p.w;
+        resizeStartH = p.h;
+    }
+});
+
+stage.on('mousemove touchmove', function (e) {
+    if (!isResizingPanel || resizePanelIndex < 0) return;
+
+    const pos = stage.getPointerPosition();
+    const newW = Math.max(50, resizeStartW + (pos.x - resizeStartX));
+    const newH = Math.max(50, resizeStartH + (pos.y - resizeStartY));
+
+    panelStates[resizePanelIndex].w = newW;
+    panelStates[resizePanelIndex].h = newH;
+    renderPanels();
+});
+
+stage.on('mouseup touchend', function (e) {
+    if (isResizingPanel) {
+        isResizingPanel = false;
+        resizePanelIndex = -1;
+        saveHistory();
+    }
+});
+
+// === СОЗДАНИЕ НОВОЙ ПАНЕЛИ ===
+let isCreatingPanel = false;
+let createStart = null;
+let createPreview = null;
+
+stage.on('mousedown touchstart', function (e) {
+    if (currentTool !== 'panel' || selectedPanelIndex >= 0) return;
+
+    const pos = stage.getPointerPosition();
+    isCreatingPanel = true;
+    createStart = pos;
+
+    createPreview = new Konva.Rect({
+        x: pos.x,
+        y: pos.y,
+        width: 0,
+        height: 0,
+        stroke: currentColor,
+        strokeWidth: 2,
+        dash: [5, 5],
+        fill: 'rgba(254, 202, 87, 0.1)',
+    });
+    panelLayer.add(createPreview);
+});
+
+stage.on('mousemove touchmove', function (e) {
+    if (!isCreatingPanel || !createPreview) return;
+
+    const pos = stage.getPointerPosition();
+    const w = pos.x - createStart.x;
+    const h = pos.y - createStart.y;
+
+    createPreview.width(Math.abs(w));
+    createPreview.height(Math.abs(h));
+    createPreview.x(w < 0 ? pos.x : createStart.x);
+    createPreview.y(h < 0 ? pos.y : createStart.y);
+    panelLayer.draw();
+});
+
+stage.on('mouseup touchend', function (e) {
+    if (!isCreatingPanel || !createPreview) return;
+
+    isCreatingPanel = false;
+
+    const x = createPreview.x();
+    const y = createPreview.y();
+    const w = createPreview.width();
+    const h = createPreview.height();
+
+    createPreview.destroy();
+    createPreview = null;
+
+    if (w >= 50 && h >= 50) {
+        const state = makePanelState(x, y, w, h, currentColor);
+        panelStates.push(state);
+        renderPanels();
+        saveHistory();
+        showToast('Панель создана');
+    } else {
+        panelLayer.draw();
+    }
+});
+
+// === ИНСТРУМЕНТЫ ===
+document.querySelectorAll('.tool-btn[data-tool]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        document.querySelectorAll('.tool-btn[data-tool]').forEach(function (b) {
+            b.classList.remove('active');
+        });
+        btn.classList.add('active');
+        currentTool = btn.dataset.tool;
+        selectedPanelIndex = -1;
+        updateProperties();
+        updateCursor();
+        renderPanels();
+    });
+});
+
+function updateCursor() {
+    if (currentTool === 'panel') {
+        stage.container().style.cursor = 'crosshair';
+    } else if (currentTool === 'text') {
+        stage.container().style.cursor = 'text';
+    } else {
+        stage.container().style.cursor = 'default';
+    }
+}
+
+// === ЦВЕТ И ТОЛЩИНА ===
+const colorPicker = document.getElementById('colorPicker');
+const thickness = document.getElementById('thickness');
+const thicknessVal = document.getElementById('thicknessVal');
+
+colorPicker.addEventListener('input', function (e) {
+    currentColor = e.target.value;
+    updateProperties();
+});
+
+thickness.addEventListener('input', function (e) {
+    currentThickness = parseInt(e.target.value, 10);
+    thicknessVal.textContent = currentThickness;
+    updateProperties();
+});
+
+// === ИСТОРИЯ ===
 function saveHistory() {
     historyStep++;
     history = history.slice(0, historyStep);
-    history.push(layer.toJSON());
+    history.push(clonePanelStates());
     if (history.length > MAX_HISTORY) {
         history.shift();
         historyStep--;
@@ -87,10 +390,17 @@ function saveHistory() {
     updateHistoryCounter();
 }
 
+function restoreFromHistory() {
+    panelStates = clonePanelStates(history[historyStep]);
+    renderPanels();
+    updateUndoRedoButtons();
+    updateHistoryCounter();
+}
+
 function undo() {
     if (historyStep > 0) {
         historyStep--;
-        restoreHistory();
+        restoreFromHistory();
         showToast('Отменено');
     }
 }
@@ -98,18 +408,9 @@ function undo() {
 function redo() {
     if (historyStep < history.length - 1) {
         historyStep++;
-        restoreHistory();
+        restoreFromHistory();
         showToast('Повторено');
     }
-}
-
-function restoreHistory() {
-    layer.destroyChildren();
-    const saved = Konva.Node.create(history[historyStep]);
-    saved.getChildren().forEach(child => child.moveTo(layer));
-    layer.draw();
-    updateUndoRedoButtons();
-    updateHistoryCounter();
 }
 
 function updateUndoRedoButtons() {
@@ -125,7 +426,7 @@ function updateHistoryCounter() {
 document.getElementById('undoBtn').addEventListener('click', undo);
 document.getElementById('redoBtn').addEventListener('click', redo);
 
-document.addEventListener('keydown', (e) => {
+document.addEventListener('keydown', function (e) {
     if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
         e.preventDefault();
         undo();
@@ -134,33 +435,102 @@ document.addEventListener('keydown', (e) => {
         e.preventDefault();
         redo();
     }
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (selectedPanelIndex >= 0) {
+            panelStates.splice(selectedPanelIndex, 1);
+            selectedPanelIndex = -1;
+            renderPanels();
+            saveHistory();
+            showToast('Панель удалена');
+        }
+    }
 });
 
-document.getElementById('clearBtn').addEventListener('click', () => {
+document.getElementById('clearBtn').addEventListener('click', function () {
     if (confirm('Очистить весь холст? Это действие можно отменить.')) {
-        layer.destroyChildren();
-        layer.draw();
+        panelStates = [];
+        selectedPanelIndex = -1;
+        renderPanels();
         saveHistory();
         showToast('Холст очищен');
     }
 });
 
+// === ШАБЛОНЫ ===
+document.getElementById('template1Btn').addEventListener('click', function () {
+    panelStates = [];
+    const s = makePanelState(50, 50, CANVAS_W - 100, CANVAS_H - 100, currentColor);
+    panelStates.push(s);
+    renderPanels();
+    saveHistory();
+    showToast('Шаблон: одна панель');
+});
+
+document.getElementById('template2Btn').addEventListener('click', function () {
+    panelStates = [];
+    const w = (CANVAS_W - 150) / 2;
+    const s1 = makePanelState(50, 50, w, CANVAS_H - 100, currentColor);
+    const s2 = makePanelState(CANVAS_W / 2 + 50, 50, w, CANVAS_H - 100, currentColor);
+    panelStates.push(s1, s2);
+    renderPanels();
+    saveHistory();
+    showToast('Шаблон: две панели');
+});
+
+document.getElementById('template4Btn').addEventListener('click', function () {
+    panelStates = [];
+    const w = (CANVAS_W - 150) / 2;
+    const h = (CANVAS_H - 150) / 2;
+    const coords = [
+        [50, 50],
+        [CANVAS_W / 2 + 50, 50],
+        [50, CANVAS_H / 2 + 50],
+        [CANVAS_W / 2 + 50, CANVAS_H / 2 + 50],
+    ];
+    coords.forEach(function (c) {
+        panelStates.push(makePanelState(c[0], c[1], w, h, currentColor));
+    });
+    renderPanels();
+    saveHistory();
+    showToast('Шаблон: сетка 2x2');
+});
+
+document.getElementById('template9Btn').addEventListener('click', function () {
+    panelStates = [];
+    const w = (CANVAS_W - 200) / 3;
+    const h = (CANVAS_H - 200) / 3;
+    for (let row = 0; row < 3; row++) {
+        for (let col = 0; col < 3; col++) {
+            panelStates.push(makePanelState(
+                50 + col * (w + 25),
+                50 + row * (h + 25),
+                w, h, currentColor
+            ));
+        }
+    }
+    renderPanels();
+    saveHistory();
+    showToast('Шаблон: сетка 3x3');
+});
+
+// === TOAST ===
 function showToast(message) {
     const toast = document.createElement('div');
     toast.className = 'toast';
     toast.textContent = message;
     document.body.appendChild(toast);
-    setTimeout(() => toast.classList.add('show'), 10);
-    setTimeout(() => {
+    setTimeout(function () { toast.classList.add('show'); }, 10);
+    setTimeout(function () {
         toast.classList.remove('show');
-        setTimeout(() => toast.remove(), 300);
+        setTimeout(function () { toast.remove(); }, 300);
     }, 1500);
 }
 
-document.getElementById('saveBtn').addEventListener('click', () => {
+// === СОХРАНЕНИЕ ===
+document.getElementById('saveBtn').addEventListener('click', function () {
     const dataURL = stage.toDataURL({ pixelRatio: 2 });
     const img = new Image();
-    img.onload = () => {
+    img.onload = function () {
         const tempCanvas = document.createElement('canvas');
         tempCanvas.width = img.width;
         tempCanvas.height = img.height;
@@ -184,18 +554,17 @@ document.getElementById('saveBtn').addEventListener('click', () => {
         link.download = (document.getElementById('projectName').value || 'comic') + '.png';
         link.href = tempCanvas.toDataURL('image/png');
         link.click();
-
         showToast('Сохранено');
     };
     img.src = dataURL;
 });
 
-document.getElementById('shareBtn').addEventListener('click', () => {
+document.getElementById('shareBtn').addEventListener('click', function () {
     alert('Скоро: публикация в ВК и ТГ в один клик!\n\nА пока — сохрани PNG и поделись вручную.');
 });
 
 let pageCount = 1;
-document.getElementById('addPageBtn').addEventListener('click', () => {
+document.getElementById('addPageBtn').addEventListener('click', function () {
     pageCount++;
     const thumb = document.createElement('div');
     thumb.className = 'page-thumb';
@@ -211,11 +580,13 @@ function updateProperties() {
         brush: 'Кисть',
         eraser: 'Ластик',
         panel: 'Панель',
-        text: 'Текст'
+        text: 'Текст',
     };
     document.getElementById('currentTool').textContent = toolNames[currentTool] || currentTool;
     document.getElementById('currentColor').textContent = currentColor;
     document.getElementById('currentThickness').textContent = currentThickness;
 }
 
-console.log('Suver Pro Editor v1.1 loaded');
+saveHistory();
+renderPanels();
+console.log('Suver Pro Editor v1.5 loaded — clean architecture');
