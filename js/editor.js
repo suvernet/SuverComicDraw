@@ -126,61 +126,88 @@ stage.on('mousedown touchstart', function (e) {
 
     if (currentTool === 'brush' || currentTool === 'eraser') {
         const panel = findPanelAt(pos.x, pos.y);
-        if (!panel) {
-            showToast('Сначала создайте панель');
-            return;
+
+        if (panel) {
+            // Рисуем внутри панели
+            isDrawing = true;
+            activePanel = panel;
+
+            const localX = pos.x - panel.state.x;
+            const localY = pos.y - panel.state.y;
+
+            const composite = currentTool === 'eraser' ? 'destination-out' : 'source-over';
+            const stroke = currentTool === 'eraser' ? '#ffffff' : currentColor;
+
+            currentLine = new Konva.Line({
+                stroke: stroke,
+                strokeWidth: currentThickness,
+                globalCompositeOperation: composite,
+                lineCap: 'round',
+                lineJoin: 'round',
+                points: [localX, localY],
+            });
+
+            const lineGroups = drawingLayer.getChildren();
+            const lineGroup = lineGroups[panel.index];
+            lineGroup.add(currentLine);
+            drawingLayer.draw();
+        } else {
+            // Рисуем на основном холсте (вне панелей)
+            isDrawing = true;
+            activePanel = null;
+
+            const composite = currentTool === 'eraser' ? 'destination-out' : 'source-over';
+            const stroke = currentTool === 'eraser' ? '#ffffff' : currentColor;
+
+            currentLine = new Konva.Line({
+                stroke: stroke,
+                strokeWidth: currentThickness,
+                globalCompositeOperation: composite,
+                lineCap: 'round',
+                lineJoin: 'round',
+                points: [pos.x, pos.y],
+            });
+
+            drawingLayer.add(currentLine);
+            drawingLayer.draw();
         }
-
-        isDrawing = true;
-        activePanel = panel;
-
-        const localX = pos.x - panel.state.x;
-        const localY = pos.y - panel.state.y;
-
-        const composite = currentTool === 'eraser' ? 'destination-out' : 'source-over';
-        const stroke = currentTool === 'eraser' ? '#ffffff' : currentColor;
-
-        currentLine = new Konva.Line({
-            stroke: stroke,
-            strokeWidth: currentThickness,
-            globalCompositeOperation: composite,
-            lineCap: 'round',
-            lineJoin: 'round',
-            points: [localX, localY],
-        });
-
-        // Находим lineGroup для этой панели
-        const lineGroups = drawingLayer.getChildren();
-        const lineGroup = lineGroups[panel.index];
-        lineGroup.add(currentLine);
-        drawingLayer.draw();
     }
 });
-
 stage.on('mousemove touchmove', function (e) {
-    if (!isDrawing || !currentLine || !activePanel) return;
+    if (!isDrawing || !currentLine) return;
 
     const pos = stage.getPointerPosition();
-    const localX = pos.x - activePanel.state.x;
-    const localY = pos.y - activePanel.state.y;
 
-    const pts = currentLine.points().concat([localX, localY]);
-    currentLine.points(pts);
+    if (activePanel) {
+        // Рисуем внутри панели
+        const localX = pos.x - activePanel.state.x;
+        const localY = pos.y - activePanel.state.y;
+        const pts = currentLine.points().concat([localX, localY]);
+        currentLine.points(pts);
+    } else {
+        // Рисуем на основном холсте
+        const pts = currentLine.points().concat([pos.x, pos.y]);
+        currentLine.points(pts);
+    }
+
     drawingLayer.batchDraw();
 });
 
 stage.on('mouseup touchend', function (e) {
-    if (!isDrawing || !currentLine || !activePanel) return;
+    if (!isDrawing || !currentLine) return;
 
     isDrawing = false;
 
-    // Сохраняем линию в состояние панели
-    activePanel.state.lines.push(makeLineState(
-        currentLine.points(),
-        currentLine.stroke(),
-        currentLine.strokeWidth(),
-        currentLine.globalCompositeOperation()
-    ));
+    if (activePanel) {
+        // Сохраняем линию в состояние панели
+        activePanel.state.lines.push(makeLineState(
+            currentLine.points(),
+            currentLine.stroke(),
+            currentLine.strokeWidth(),
+            currentLine.globalCompositeOperation()
+        ));
+    }
+    // Если activePanel === null, линия уже в drawingLayer, ничего не сохраняем в state
 
     currentLine = null;
     activePanel = null;
