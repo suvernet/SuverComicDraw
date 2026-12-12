@@ -7,6 +7,9 @@ const STORAGE_VERSION = 1;
 let currentTool = 'brush';
 let currentColor = '#000000';
 let currentThickness = 2;
+let brushThickness = 2;
+let eraserThickness = 10;
+let panelThickness = 3;
 let isDrawing = false;
 let currentLine = null;
 let activePanel = null;
@@ -15,6 +18,10 @@ let historyStep = -1;
 let panelStates = [];
 let selectedPanelIndex = -1;
 let editingPanelIndex = -1;
+
+// DOM-элементы (объявляем заранее, чтобы не было TDZ)
+let thicknessInput = null;
+let thicknessVal = null;
 
 let layers = [{
     id: 1,
@@ -69,6 +76,9 @@ function cloneState() {
 function saveToLocalStorage() {
     try {
         const data = {
+            brushThickness: brushThickness,
+            eraserThickness: eraserThickness,
+            panelThickness: panelThickness,
             version: STORAGE_VERSION,
             panels: panelStates,
             layers: layers,
@@ -121,6 +131,9 @@ function loadFromLocalStorage() {
             thicknessVal.textContent = currentThickness;
             if (thicknessInput) thicknessInput.value = currentThickness;
         }
+        if (data.brushThickness !== undefined) brushThickness = data.brushThickness;
+        if (data.eraserThickness !== undefined) eraserThickness = data.eraserThickness;
+        if (data.panelThickness !== undefined) panelThickness = data.panelThickness;
         if (data.recentColors) {
             recentColors = data.recentColors;
             renderRecentColors();
@@ -589,13 +602,19 @@ renderPresets();
 renderRecentColors();
 
 // === ТОЛЩИНА ===
-const thicknessInput = document.getElementById('thicknessInput');
-const thicknessVal = document.getElementById('thicknessVal');
+thicknessInput = document.getElementById('thicknessInput');
+thicknessVal = document.getElementById('thicknessVal');
 
 thicknessInput.addEventListener('input', function (e) {
     currentThickness = parseInt(e.target.value, 10);
     thicknessVal.textContent = currentThickness;
+    
+    // Сохраняем толщину для текущего инструмента
+    if (currentTool === 'brush') brushThickness = currentThickness;
+    else if (currentTool === 'eraser') eraserThickness = currentThickness;
+    else if (currentTool === 'panel') panelThickness = currentThickness;
 });
+
 
 // === СЛОИ ===
 function renderLayersUI() {
@@ -829,6 +848,10 @@ document.getElementById('newProjectBtn').addEventListener('click', function () {
         activeLayerId = 1;
         nextLayerId = 2;
         nextLayerNum = 2;
+        brushThickness = 4;
+        eraserThickness = 10;
+        panelThickness = 3;
+        currentThickness = brushThickness;
         history = [];
         historyStep = -1;
         document.getElementById('projectName').value = 'Мой комикс';
@@ -933,7 +956,14 @@ function updateProperties() {
     const thicknessEl = document.getElementById('currentThickness');
     
     if (toolEl) toolEl.textContent = toolNames[currentTool] || currentTool;
+    
+    // Подставляем толщину текущего инструмента
+    if (currentTool === 'brush') currentThickness = brushThickness;
+    else if (currentTool === 'eraser') currentThickness = eraserThickness;
+    else if (currentTool === 'panel') currentThickness = panelThickness;
+    
     if (thicknessEl) thicknessEl.innerHTML = '<span id="thicknessVal">' + currentThickness + '</span> px';
+    if (thicknessInput) thicknessInput.value = currentThickness;
 }
 
 // Пытаемся загрузить сохранённый проект
