@@ -1,10 +1,12 @@
 const CANVAS_W = 1200;
 const CANVAS_H = 800;
 const MAX_HISTORY = 50;
+const STORAGE_KEY = 'suverpro_project';
+const STORAGE_VERSION = 1;
 
 let currentTool = 'brush';
 let currentColor = '#000000';
-let currentThickness = 4;
+let currentThickness = 2;
 let isDrawing = false;
 let currentLine = null;
 let activePanel = null;
@@ -14,16 +16,15 @@ let panelStates = [];
 let selectedPanelIndex = -1;
 let editingPanelIndex = -1;
 
-// Слои
-let layers = [{ id: 1, name: 'Слой 1', visible: true, lines: [] }];
+let layers = [{
+    id: 1,
+    name: 'Слой 1',
+    visible: true,
+    lines: [] // все линии в глобальных координатах
+}];
 let activeLayerId = 1;
 let nextLayerId = 2;
-// Цветовой picker
-let currentHue = 0;
-let currentSat = 0;
-let currentLight = 0;
-let recentColors = [];
-const MAX_RECENT = 8;
+let nextLayerNum = 2;
 
 const stage = new Konva.Stage({
     container: 'canvas-container',
@@ -47,130 +48,96 @@ const bgRect = new Konva.Rect({
 backgroundLayer.add(bgRect);
 backgroundLayer.draw();
 
-// === СОСТОЯНИЕ ===
+// === УТИЛИТЫ ===
 function makePanelState(x, y, w, h, color) {
-    return { x, y, w, h, color, lines: [] };
+    return { x, y, w, h, color };
 }
 
-function makeLineState(points, stroke, strokeWidth, composite, layerId) {
-    return { points, stroke, strokeWidth, composite, layerId: layerId || activeLayerId };
+function makeLineState(points, stroke, strokeWidth, panelIndex) {
+    return { points, stroke, strokeWidth, panelIndex: panelIndex !== undefined ? panelIndex : null };
 }
 
-function clonePanelStates() {
-    return JSON.parse(JSON.stringify(panelStates));
+function cloneState() {
+    return {
+        panels: JSON.parse(JSON.stringify(panelStates)),
+        layers: JSON.parse(JSON.stringify(layers)),
+        activeLayerId: activeLayerId,
+    };
 }
 
-function cloneLayers() {
-    return JSON.parse(JSON.stringify(layers));
-}
-
-// === РЕНДЕР ===
-function renderAll() {
-    panelLayer.destroyChildren();
-    drawingLayer.destroyChildren();
-
-    if (editingPanelIndex >= 0) {
-        // Режим редактирования одной панели
-        const p = panelStates[editingPanelIndex];
-        if (!p) { editingPanelIndex = -1; renderAll(); return; }
-
-        // Масштабируем панель по центру холста
-        const padding = 60;
-        const scale = Math.min((CANVAS_W - padding * 2) / p.w, (CANVAS_H - padding * 2) / p.h);
-        const offsetX = (CANVAS_W - p.w * scale) / 2;
-        const offsetY = (CANVAS_H - p.h * scale) / 2;
-
-        // Рамка панели
-        const group = new Konva.Group({ x: p.x, y: p.y });
-        const fillRect = new Konva.Rect({ width: p.w, height: p.h, fill: '#ffffff' });
-        const borderRect = new Konva.Rect({
-            width: p.w, height: p.h,
-            stroke: p.color, strokeWidth: 4 / scale,
-            fill: 'transparent',
-        });
-        group.add(fillRect);
-        group.add(borderRect);
-        group.scale({ x: scale, y: scale });
-        group.x(offsetX / scale);
-        group.y(offsetY / scale);
-        panelLayer.add(group);
-
-        // Линии по слоям
-        layers.forEach(function (layer) {
-            if (!layer.visible) return;
-            const lineGroup = new Konva.Group({
-                x: offsetX, y: offsetY,
-                clipFunc: function (ctx) {
-                    ctx.beginPath();
-                    ctx.rect(0, 0, p.w * scale, p.h * scale);
-                },
-            });
-            layer.lines.forEach(function (ln) {
-                const line = new Konva.Line({
-                    points: ln.points.map(function (v, i) {
-                        return i % 2 === 0 ? v * scale : v * scale;
-                    }),
-                    stroke: ln.stroke,
-                    strokeWidth: ln.strokeWidth * scale,
-                    globalCompositeOperation: ln.composite,
-                    lineCap: 'round',
-                    lineJoin: 'round',
-                });
-                lineGroup.add(line);
-            });
-            drawingLayer.add(lineGroup);
-        });
-    } else {
-        // Режим раскадровки
-        panelStates.forEach(function (state) {
-            const group = new Konva.Group({ x: state.x, y: state.y });
-            const fillRect = new Konva.Rect({ width: state.w, height: state.h, fill: '#ffffff' });
-            const borderRect = new Konva.Rect({
-                width: state.w, height: state.h,
-                stroke: state.color, strokeWidth: 3,
-                fill: 'transparent',
-            });
-            group.add(fillRect);
-            group.add(borderRect);
-            panelLayer.add(group);
-
-            layers.forEach(function (layer) {
-                if (!layer.visible) return;
-                const lineGroup = new Konva.Group({
-                    x: state.x, y: state.y,
-                    clipFunc: function (ctx) {
-                        ctx.beginPath();
-                        ctx.rect(0, 0, state.w, state.h);
-                    },
-                });
-                layer.lines.forEach(function (ln) {
-                    const line = new Konva.Line({
-                        points: ln.points,
-                        stroke: ln.stroke,
-                        strokeWidth: ln.strokeWidth,
-                        globalCompositeOperation: ln.composite,
-                        lineCap: 'round',
-                        lineJoin: 'round',
-                    });
-                    lineGroup.add(line);
-                });
-                drawingLayer.add(lineGroup);
-            });
-        });
+// === LOCALSTORAGE ===
+function saveToLocalStorage() {
+    try {
+        const data = {
+            version: STORAGE_VERSION,
+            panels: panelStates,
+            layers: layers,
+            activeLayerId: activeLayerId,
+            projectName: document.getElementById('projectName').value,
+            currentColor: currentColor,
+            currentThickness: currentThickness,
+            recentColors: recentColors,
+            currentHue: currentHue,
+            currentSat: currentSat,
+            currentLight: currentLight,
+            savedAt: new Date().toISOString(),
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        console.log('Автосохранение:', new Date().toLocaleTimeString());
+    } catch (e) {
+        console.warn('Не удалось сохранить в localStorage:', e);
     }
-
-    panelLayer.draw();
-    drawingLayer.draw();
-    renderLayersUI();
-    updateBackButton();
 }
 
-function updateBackButton() {
-    const btn = document.getElementById('backToOverviewBtn');
-    btn.style.display = editingPanelIndex >= 0 ? 'flex' : 'none';
+function loadFromLocalStorage() {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        
+        const data = JSON.parse(raw);
+        if (!data || data.version !== STORAGE_VERSION) return false;
+        
+        // Восстанавливаем данные
+        panelStates = data.panels || [];
+        layers = data.layers || [{ id: 1, name: 'Слой 1', visible: true, lines: [] }];
+        activeLayerId = data.activeLayerId || 1;
+        nextLayerId = Math.max.apply(null, layers.map(function (l) { return l.id; })) + 1;
+        nextLayerNum = layers.length + 1;
+        
+        // Восстанавливаем настройки
+        if (data.projectName) {
+            document.getElementById('projectName').value = data.projectName;
+        }
+        if (data.currentColor) {
+            currentColor = data.currentColor;
+            const hsl = hexToHsl(data.currentColor);
+            currentHue = hsl.h;
+            currentSat = hsl.s;
+            currentLight = hsl.l;
+            updateColorFromHSL();
+        }
+        if (data.currentThickness) {
+            currentThickness = data.currentThickness;
+            thicknessVal.textContent = currentThickness;
+            if (thicknessInput) thicknessInput.value = currentThickness;
+        }
+        if (data.recentColors) {
+            recentColors = data.recentColors;
+            renderRecentColors();
+        }
+        
+        return true;
+    } catch (e) {
+        console.warn('Не удалось загрузить из localStorage:', e);
+        return false;
+    }
 }
 
-// === НАЙТИ ПАНЕЛЬ ===
+function clearLocalStorage() {
+    localStorage.removeItem(STORAGE_KEY);
+    showToast('Проект сброшен');
+}
+
 function findPanelAt(x, y) {
     for (let i = panelStates.length - 1; i >= 0; i--) {
         const p = panelStates[i];
@@ -181,120 +148,192 @@ function findPanelAt(x, y) {
     return null;
 }
 
+// === РЕНДЕР ===
+function renderAll() {
+    panelLayer.destroyChildren();
+    drawingLayer.destroyChildren();
+
+    if (editingPanelIndex >= 0) {
+        renderEditingMode();
+    } else {
+        renderOverviewMode();
+    }
+
+    panelLayer.draw();
+    drawingLayer.draw();
+    renderLayersUI();
+    updateBackButton();
+}
+
+function renderOverviewMode() {
+    // Рисуем панели
+    panelStates.forEach(function (state, pIdx) {
+        const group = new Konva.Group({ x: state.x, y: state.y });
+        const fillRect = new Konva.Rect({ width: state.w, height: state.h, fill: '#ffffff' });
+        const borderRect = new Konva.Rect({
+            width: state.w, height: state.h,
+            stroke: state.color, strokeWidth: 3,
+            fill: 'transparent',
+        });
+        group.add(fillRect);
+        group.add(borderRect);
+        panelLayer.add(group);
+    });
+
+    // Рисуем линии по слоям
+    layers.forEach(function (layer) {
+        if (!layer.visible) return;
+        
+        layer.lines.forEach(function (ln) {
+            if (ln.panelIndex !== null && ln.panelIndex >= 0 && ln.panelIndex < panelStates.length) {
+                // Линия внутри панели — рисуем с clip
+                const panel = panelStates[ln.panelIndex];
+                const lineGroup = new Konva.Group({
+                    clipFunc: function (ctx) {
+                        ctx.beginPath();
+                        ctx.rect(panel.x, panel.y, panel.w, panel.h);
+                    },
+                });
+                lineGroup.add(new Konva.Line({
+                    points: ln.points,
+                    stroke: ln.stroke,
+                    strokeWidth: ln.strokeWidth,
+                    lineCap: 'round',
+                    lineJoin: 'round',
+                }));
+                drawingLayer.add(lineGroup);
+            } else {
+                // Свободная линия
+                drawingLayer.add(new Konva.Line({
+                    points: ln.points,
+                    stroke: ln.stroke,
+                    strokeWidth: ln.strokeWidth,
+                    lineCap: 'round',
+                    lineJoin: 'round',
+                }));
+            }
+        });
+    });
+}
+
+function renderEditingMode() {
+    const p = panelStates[editingPanelIndex];
+    if (!p) { editingPanelIndex = -1; renderAll(); return; }
+
+    const padding = 60;
+    const scale = Math.min((CANVAS_W - padding * 2) / p.w, (CANVAS_H - padding * 2) / p.h);
+    const offsetX = (CANVAS_W - p.w * scale) / 2;
+    const offsetY = (CANVAS_H - p.h * scale) / 2;
+
+    const group = new Konva.Group({
+        x: offsetX, y: offsetY,
+        scaleX: scale, scaleY: scale,
+    });
+    const fillRect = new Konva.Rect({ width: p.w, height: p.h, fill: '#ffffff' });
+    const borderRect = new Konva.Rect({
+        width: p.w, height: p.h,
+        stroke: p.color, strokeWidth: 4 / scale,
+        fill: 'transparent',
+    });
+    group.add(fillRect);
+    group.add(borderRect);
+    panelLayer.add(group);
+
+    layers.forEach(function (layer) {
+        if (!layer.visible) return;
+        const lineGroup = new Konva.Group({
+            x: offsetX, y: offsetY,
+            scaleX: scale, scaleY: scale,
+            clipFunc: function (ctx) {
+                ctx.beginPath();
+                ctx.rect(0, 0, p.w, p.h);
+            },
+        });
+        layer.lines.forEach(function (ln) {
+            if (ln.panelIndex === editingPanelIndex) {
+                // Конвертируем глобальные координаты в локальные для режима редактирования
+                const localPoints = [];
+                for (let i = 0; i < ln.points.length; i += 2) {
+                    localPoints.push(ln.points[i] - p.x);
+                    localPoints.push(ln.points[i + 1] - p.y);
+                }
+                lineGroup.add(new Konva.Line({
+                    points: localPoints,
+                    stroke: ln.stroke,
+                    strokeWidth: ln.strokeWidth,
+                    lineCap: 'round',
+                    lineJoin: 'round',
+                }));
+            }
+        });
+        drawingLayer.add(lineGroup);
+    });
+}
+
+function updateBackButton() {
+    document.getElementById('backToOverviewBtn').style.display =
+        editingPanelIndex >= 0 ? 'flex' : 'none';
+}
+
 // === РИСОВАНИЕ ===
 stage.on('mousedown touchstart', function (e) {
+    if (currentTool !== 'brush' && currentTool !== 'eraser') return;
+    
     const pos = stage.getPointerPosition();
-
-    if (currentTool === 'brush' || currentTool === 'eraser') {
-        let targetPanel = null;
-        if (editingPanelIndex >= 0) {
-            targetPanel = { index: editingPanelIndex, state: panelStates[editingPanelIndex] };
-        } else {
-            targetPanel = findPanelAt(pos.x, pos.y);
-        }
-
-        isDrawing = true;
-        activePanel = targetPanel;
-
-        let localX, localY;
-        if (targetPanel) {
-            if (editingPanelIndex >= 0) {
-                const p = targetPanel.state;
-                const padding = 60;
-                const scale = Math.min((CANVAS_W - padding * 2) / p.w, (CANVAS_H - padding * 2) / p.h);
-                const offsetX = (CANVAS_W - p.w * scale) / 2;
-                const offsetY = (CANVAS_H - p.h * scale) / 2;
-                localX = (pos.x - offsetX) / scale;
-                localY = (pos.y - offsetY) / scale;
-            } else {
-                localX = pos.x - targetPanel.state.x;
-                localY = pos.y - targetPanel.state.y;
-            }
-        } else {
-            localX = pos.x;
-            localY = pos.y;
-        }
-
-        const composite = currentTool === 'eraser' ? 'destination-out' : 'source-over';
-        const stroke = currentTool === 'eraser' ? '#ffffff' : currentColor;
-
-        currentLine = new Konva.Line({
-            stroke: stroke,
-            strokeWidth: currentThickness,
-            globalCompositeOperation: composite,
-            lineCap: 'round',
-            lineJoin: 'round',
-            points: [localX, localY],
-        });
-        drawingLayer.add(currentLine);
-        drawingLayer.draw();
-    }
+    const panel = findPanelAt(pos.x, pos.y);
+    
+    isDrawing = true;
+    activePanel = panel;
+    
+    const stroke = currentTool === 'eraser' ? '#ffffff' : currentColor;
+    
+    currentLine = new Konva.Line({
+        stroke: stroke,
+        strokeWidth: currentThickness,
+        lineCap: 'round',
+        lineJoin: 'round',
+        points: [pos.x, pos.y],
+    });
+    drawingLayer.add(currentLine);
+    drawingLayer.draw();
 });
 
 stage.on('mousemove touchmove', function (e) {
     if (!isDrawing || !currentLine) return;
+    
     const pos = stage.getPointerPosition();
-
-    let localX, localY;
-    if (activePanel) {
-        if (editingPanelIndex >= 0) {
-            const p = activePanel.state;
-            const padding = 60;
-            const scale = Math.min((CANVAS_W - padding * 2) / p.w, (CANVAS_H - padding * 2) / p.h);
-            const offsetX = (CANVAS_W - p.w * scale) / 2;
-            const offsetY = (CANVAS_H - p.h * scale) / 2;
-            localX = (pos.x - offsetX) / scale;
-            localY = (pos.y - offsetY) / scale;
-        } else {
-            localX = pos.x - activePanel.state.x;
-            localY = pos.y - activePanel.state.y;
-        }
-    } else {
-        localX = pos.x;
-        localY = pos.y;
-    }
-
-    const pts = currentLine.points().concat([localX, localY]);
-    currentLine.points(pts);
+    currentLine.points(currentLine.points().concat([pos.x, pos.y]));
     drawingLayer.batchDraw();
 });
 
 stage.on('mouseup touchend', function (e) {
     if (!isDrawing || !currentLine) return;
+    
     isDrawing = false;
-
+    
     const lineState = makeLineState(
         currentLine.points(),
         currentLine.stroke(),
         currentLine.strokeWidth(),
-        currentLine.globalCompositeOperation(),
-        activeLayerId
+        activePanel ? activePanel.index : null
     );
-
-    if (activePanel) {
-        // Находим слой и добавляем линию в его состояние
-        const layer = layers.find(function (l) { return l.id === activeLayerId; });
-        if (layer) layer.lines.push(lineState);
-    }
-
+    
+    const layer = layers.find(function (l) { return l.id === activeLayerId; });
+    if (layer) layer.lines.push(lineState);
+    
+    currentLine.destroy();
     currentLine = null;
     activePanel = null;
+    
     saveHistory();
+    renderAll();
 });
 
-// === ПЕРЕМЕЩЕНИЕ / РЕСАЙЗ / СОЗДАНИЕ ПАНЕЛЕЙ (только в режиме раскадровки) ===
-let isDraggingPanel = false;
-let dragPanelIndex = -1;
-let dragOffsetX = 0;
-let dragOffsetY = 0;
-
-let isResizingPanel = false;
-let resizePanelIndex = -1;
+// === ПАНЕЛИ ===
+let isDraggingPanel = false, dragPanelIndex = -1, dragOffsetX = 0, dragOffsetY = 0;
+let isResizingPanel = false, resizePanelIndex = -1;
 let resizeStartX = 0, resizeStartY = 0, resizeStartW = 0, resizeStartH = 0;
-
-let isCreatingPanel = false;
-let createStart = null;
-let createPreview = null;
+let isCreatingPanel = false, createStart = null, createPreview = null;
 
 stage.on('mousedown touchstart', function (e) {
     if (editingPanelIndex >= 0) return;
@@ -303,10 +342,9 @@ stage.on('mousedown touchstart', function (e) {
     const pos = stage.getPointerPosition();
     const panel = findPanelAt(pos.x, pos.y);
 
-    if (panel && selectedPanelIndex >= 0 && selectedPanelIndex === panel.index) {
+    if (panel && selectedPanelIndex === panel.index) {
         const p = panelStates[selectedPanelIndex];
-        const cornerSize = 20;
-        if (Math.abs(pos.x - (p.x + p.w)) < cornerSize && Math.abs(pos.y - (p.y + p.h)) < cornerSize) {
+        if (Math.abs(pos.x - (p.x + p.w)) < 20 && Math.abs(pos.y - (p.y + p.h)) < 20) {
             isResizingPanel = true;
             resizePanelIndex = selectedPanelIndex;
             resizeStartX = pos.x; resizeStartY = pos.y;
@@ -355,8 +393,7 @@ stage.on('mousemove touchmove', function (e) {
 
     if (isCreatingPanel && createPreview) {
         const pos = stage.getPointerPosition();
-        const w = pos.x - createStart.x;
-        const h = pos.y - createStart.y;
+        const w = pos.x - createStart.x, h = pos.y - createStart.y;
         createPreview.width(Math.abs(w));
         createPreview.height(Math.abs(h));
         createPreview.x(w < 0 ? pos.x : createStart.x);
@@ -368,19 +405,8 @@ stage.on('mousemove touchmove', function (e) {
 stage.on('mouseup touchend', function (e) {
     if (editingPanelIndex >= 0) return;
 
-    if (isDraggingPanel) {
-        isDraggingPanel = false;
-        dragPanelIndex = -1;
-        saveHistory();
-        return;
-    }
-
-    if (isResizingPanel) {
-        isResizingPanel = false;
-        resizePanelIndex = -1;
-        saveHistory();
-        return;
-    }
+    if (isDraggingPanel) { isDraggingPanel = false; dragPanelIndex = -1; saveHistory(); return; }
+    if (isResizingPanel) { isResizingPanel = false; resizePanelIndex = -1; saveHistory(); return; }
 
     if (isCreatingPanel && createPreview) {
         isCreatingPanel = false;
@@ -402,9 +428,7 @@ stage.on('mouseup touchend', function (e) {
 // === ИНСТРУМЕНТЫ ===
 document.querySelectorAll('.tool-btn[data-tool]').forEach(function (btn) {
     btn.addEventListener('click', function () {
-        document.querySelectorAll('.tool-btn[data-tool]').forEach(function (b) {
-            b.classList.remove('active');
-        });
+        document.querySelectorAll('.tool-btn[data-tool]').forEach(function (b) { b.classList.remove('active'); });
         btn.classList.add('active');
         currentTool = btn.dataset.tool;
         selectedPanelIndex = -1;
@@ -415,13 +439,7 @@ document.querySelectorAll('.tool-btn[data-tool]').forEach(function (btn) {
 });
 
 function updateCursor() {
-    if (currentTool === 'panel') {
-        stage.container().style.cursor = 'crosshair';
-    } else if (currentTool === 'text') {
-        stage.container().style.cursor = 'text';
-    } else {
-        stage.container().style.cursor = 'default';
-    }
+    stage.container().style.cursor = currentTool === 'panel' ? 'crosshair' : 'default';
 }
 
 // === ЦВЕТОВОЙ PICKER ===
@@ -435,10 +453,12 @@ const colorRecentEl = document.getElementById('colorRecent');
 const colorPresetsEl = document.getElementById('colorPresets');
 
 const PRESETS = ['#000000', '#ffffff', '#808080', '#feca57', '#ff6b6b', '#48dbfb', '#1dd1a1', '#f368e0'];
+let currentHue = 0, currentSat = 0, currentLight = 0;
+let recentColors = [];
+const MAX_RECENT = 8;
 
 function hslToHex(h, s, l) {
-    s /= 100;
-    l /= 100;
+    s /= 100; l /= 100;
     const a = s * Math.min(l, 1 - l);
     const f = n => {
         const k = (n + h / 30) % 12;
@@ -454,9 +474,8 @@ function hexToHsl(hex) {
     let b = parseInt(hex.slice(5, 7), 16) / 255;
     const max = Math.max(r, g, b), min = Math.min(r, g, b);
     let h, s, l = (max + min) / 2;
-    if (max === min) {
-        h = s = 0;
-    } else {
+    if (max === min) { h = s = 0; }
+    else {
         const d = max - min;
         s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
         switch (max) {
@@ -473,7 +492,7 @@ function updateColorFromHSL() {
     currentColor = hex;
     colorCurrentSwatch.style.background = hex;
     colorHexInput.value = hex;
-    satLightEl.style.background = `hsl(${currentHue}, 100%, 50%)`;
+    satLightEl.style.background = 'hsl(' + currentHue + ', 100%, 50%)';
     satLightCursor.style.left = currentSat + '%';
     satLightCursor.style.top = (100 - currentLight) + '%';
     hueCursor.style.top = ((currentHue / 360) * 100) + '%';
@@ -481,7 +500,7 @@ function updateColorFromHSL() {
 }
 
 function addRecentColor(hex) {
-    recentColors = recentColors.filter(c => c !== hex);
+    recentColors = recentColors.filter(function (c) { return c !== hex; });
     recentColors.unshift(hex);
     if (recentColors.length > MAX_RECENT) recentColors.pop();
     renderRecentColors();
@@ -495,9 +514,7 @@ function renderRecentColors() {
         sw.style.background = hex;
         sw.addEventListener('click', function () {
             const hsl = hexToHsl(hex);
-            currentHue = hsl.h;
-            currentSat = hsl.s;
-            currentLight = hsl.l;
+            currentHue = hsl.h; currentSat = hsl.s; currentLight = hsl.l;
             updateColorFromHSL();
         });
         colorRecentEl.appendChild(sw);
@@ -512,18 +529,14 @@ function renderPresets() {
         sw.style.background = hex;
         sw.addEventListener('click', function () {
             const hsl = hexToHsl(hex);
-            currentHue = hsl.h;
-            currentSat = hsl.s;
-            currentLight = hsl.l;
+            currentHue = hsl.h; currentSat = hsl.s; currentLight = hsl.l;
             updateColorFromHSL();
         });
         colorPresetsEl.appendChild(sw);
     });
 }
 
-// Обработчики picker'а
-let isDraggingSatLight = false;
-let isDraggingHue = false;
+let isDraggingSatLight = false, isDraggingHue = false;
 
 function handleSatLightMove(e) {
     const rect = satLightEl.getBoundingClientRect();
@@ -534,11 +547,7 @@ function handleSatLightMove(e) {
     updateColorFromHSL();
 }
 
-satLightEl.addEventListener('mousedown', function (e) {
-    isDraggingSatLight = true;
-    handleSatLightMove(e);
-});
-
+satLightEl.addEventListener('mousedown', function (e) { isDraggingSatLight = true; handleSatLightMove(e); });
 hueSliderEl.addEventListener('mousedown', function (e) {
     isDraggingHue = true;
     const rect = hueSliderEl.getBoundingClientRect();
@@ -559,32 +568,36 @@ document.addEventListener('mousemove', function (e) {
 
 document.addEventListener('mouseup', function () {
     if (isDraggingSatLight || isDraggingHue) {
-        isDraggingSatLight = false;
-        isDraggingHue = false;
+        isDraggingSatLight = false; isDraggingHue = false;
         addRecentColor(currentColor);
     }
 });
 
-// HEX input
 colorHexInput.addEventListener('change', function () {
     let hex = colorHexInput.value.trim();
     if (!hex.startsWith('#')) hex = '#' + hex;
     if (/^#[0-9a-fA-F]{6}$/.test(hex)) {
         const hsl = hexToHsl(hex);
-        currentHue = hsl.h;
-        currentSat = hsl.s;
-        currentLight = hsl.l;
+        currentHue = hsl.h; currentSat = hsl.s; currentLight = hsl.l;
         addRecentColor(hex);
         updateColorFromHSL();
     }
 });
 
-// Инициализация
 updateColorFromHSL();
 renderPresets();
 renderRecentColors();
 
-// === СЛОИ UI ===
+// === ТОЛЩИНА ===
+const thicknessInput = document.getElementById('thicknessInput');
+const thicknessVal = document.getElementById('thicknessVal');
+
+thicknessInput.addEventListener('input', function (e) {
+    currentThickness = parseInt(e.target.value, 10);
+    thicknessVal.textContent = currentThickness;
+});
+
+// === СЛОИ ===
 function renderLayersUI() {
     const list = document.getElementById('layersList');
     list.innerHTML = '';
@@ -594,6 +607,7 @@ function renderLayersUI() {
         item.className = 'layer-item' + (layer.id === activeLayerId ? ' active' : '') + (!layer.visible ? ' hidden' : '');
         item.innerHTML = '<span class="layer-name">' + layer.name + '</span>' +
             '<svg class="layer-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+        
         item.addEventListener('click', function (ev) {
             if (ev.target.closest('.layer-eye')) {
                 layer.visible = !layer.visible;
@@ -604,13 +618,43 @@ function renderLayersUI() {
                 renderLayersUI();
             }
         });
+
+        item.addEventListener('dblclick', function (ev) {
+            ev.stopPropagation();
+            const nameSpan = item.querySelector('.layer-name');
+            const input = document.createElement('input');
+            input.className = 'layer-name-input';
+            input.value = layer.name;
+            nameSpan.replaceWith(input);
+            input.focus();
+            input.select();
+            
+            function finish() {
+                const newName = input.value.trim() || layer.name;
+                layer.name = newName;
+                renderLayersUI();
+            }
+            input.addEventListener('blur', finish);
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') { input.blur(); }
+                if (e.key === 'Escape') { input.value = layer.name; input.blur(); }
+            });
+        });
+
         list.appendChild(item);
     }
 }
 
 document.getElementById('addLayerBtn').addEventListener('click', function () {
-    layers.push({ id: nextLayerId++, name: 'Слой ' + layers.length, visible: true, lines: [] });
-    activeLayerId = nextLayerId - 1;
+    layers.push({
+        id: nextLayerId,
+        name: 'Слой ' + nextLayerNum,
+        visible: true,
+        lines: []
+    });
+    activeLayerId = nextLayerId;
+    nextLayerId++;
+    nextLayerNum++;
     renderAll();
     saveHistory();
     showToast('Слой добавлен');
@@ -620,15 +664,14 @@ document.getElementById('duplicateLayerBtn').addEventListener('click', function 
     const activeLayer = layers.find(function (l) { return l.id === activeLayerId; });
     if (!activeLayer) return;
     
-    // Клонируем слой
     const clonedLayer = {
-        id: nextLayerId++,
+        id: nextLayerId,
         name: activeLayer.name + ' (копия)',
         visible: true,
         lines: JSON.parse(JSON.stringify(activeLayer.lines)),
     };
+    nextLayerId++;
     
-    // Вставляем после активного
     const idx = layers.findIndex(function (l) { return l.id === activeLayerId; });
     layers.splice(idx + 1, 0, clonedLayer);
     activeLayerId = clonedLayer.id;
@@ -640,47 +683,33 @@ document.getElementById('duplicateLayerBtn').addEventListener('click', function 
 
 document.getElementById('mergeDownBtn').addEventListener('click', function () {
     const idx = layers.findIndex(function (l) { return l.id === activeLayerId; });
-    if (idx <= 0) {
-        showToast('Нет слоя ниже для объединения');
-        return;
-    }
+    if (idx <= 0) { showToast('Нет слоя ниже'); return; }
     
     const activeLayer = layers[idx];
     const belowLayer = layers[idx - 1];
     
-    // Переносим все линии из активного в нижний
     belowLayer.lines = belowLayer.lines.concat(activeLayer.lines);
-    
-    // Удаляем активный слой
     layers.splice(idx, 1);
     activeLayerId = belowLayer.id;
-    
     renderAll();
     saveHistory();
     showToast('Слои объединены');
 });
 
 document.getElementById('mergeAllBtn').addEventListener('click', function () {
-    if (layers.length <= 1) {
-        showToast('Только один слой');
-        return;
-    }
+    if (layers.length <= 1) { showToast('Только один слой'); return; }
     
-    // Собираем все линии из всех слоёв
+    const firstLayer = layers[0];
     const allLines = [];
     layers.forEach(function (layer) {
         allLines.push.apply(allLines, layer.lines);
     });
     
-    // Оставляем только первый слой со всеми линиями
-    layers = [{
-        id: layers[0].id,
-        name: 'Объединённый',
-        visible: true,
-        lines: allLines,
-    }];
-    activeLayerId = layers[0].id;
+    firstLayer.lines = allLines;
+    firstLayer.name = 'Объединённый';
     
+    layers = [firstLayer];
+    activeLayerId = firstLayer.id;
     renderAll();
     saveHistory();
     showToast('Все слои объединены');
@@ -711,7 +740,7 @@ document.getElementById('removeLayerBtn').addEventListener('click', function () 
     showToast('Слой удалён');
 });
 
-// === НАВИГАЦИЯ: РАСКРЫТИЕ ПАНЕЛИ ===
+// === НАВИГАЦИЯ ===
 document.getElementById('backToOverviewBtn').addEventListener('click', function () {
     editingPanelIndex = -1;
     renderAll();
@@ -724,36 +753,30 @@ function openPanel(index) {
     showToast('Редактирование панели ' + (index + 1));
 }
 
-// Обновим обработчик клика по thumbnail
 document.getElementById('pagesBar').addEventListener('click', function (e) {
     const thumb = e.target.closest('.page-thumb');
     if (!thumb) return;
     const idx = parseInt(thumb.dataset.page, 10) - 1;
-    if (idx >= 0 && idx < panelStates.length) {
-        openPanel(idx);
-    }
+    if (idx >= 0 && idx < panelStates.length) openPanel(idx);
 });
 
 // === ИСТОРИЯ ===
 function saveHistory() {
     historyStep++;
     history = history.slice(0, historyStep);
-    history.push({
-        panels: clonePanelStates(),
-        layers: cloneLayers(),
-    });
+    history.push(cloneState());
     if (history.length > MAX_HISTORY) { history.shift(); historyStep--; }
     updateUndoRedoButtons();
-    updateHistoryCounter();
+    saveToLocalStorage(); // ← добавили автосохранение
 }
 
 function restoreFromHistory() {
     const state = history[historyStep];
     panelStates = JSON.parse(JSON.stringify(state.panels));
     layers = JSON.parse(JSON.stringify(state.layers));
+    activeLayerId = state.activeLayerId;
     renderAll();
     updateUndoRedoButtons();
-    updateHistoryCounter();
 }
 
 function undo() {
@@ -766,10 +789,6 @@ function redo() {
 function updateUndoRedoButtons() {
     document.getElementById('undoBtn').disabled = historyStep <= 0;
     document.getElementById('redoBtn').disabled = historyStep >= history.length - 1;
-}
-function updateHistoryCounter() {
-    document.getElementById('historyCounter').textContent =
-        'Шаг ' + (historyStep + 1) + ' из ' + history.length;
 }
 
 document.getElementById('undoBtn').addEventListener('click', undo);
@@ -792,9 +811,30 @@ document.addEventListener('keydown', function (e) {
 
 document.getElementById('clearBtn').addEventListener('click', function () {
     if (confirm('Очистить весь холст?')) {
-        panelStates = []; selectedPanelIndex = -1; editingPanelIndex = -1;
+        panelStates = [];
+        selectedPanelIndex = -1;
+        editingPanelIndex = -1;
         layers.forEach(function (l) { l.lines = []; });
         renderAll(); saveHistory(); showToast('Холст очищен');
+    }
+});
+
+document.getElementById('newProjectBtn').addEventListener('click', function () {
+    if (confirm('Создать новый проект? Текущий проект будет удалён.')) {
+        clearLocalStorage();
+        panelStates = [];
+        selectedPanelIndex = -1;
+        editingPanelIndex = -1;
+        layers = [{ id: 1, name: 'Слой 1', visible: true, lines: [] }];
+        activeLayerId = 1;
+        nextLayerId = 2;
+        nextLayerNum = 2;
+        history = [];
+        historyStep = -1;
+        document.getElementById('projectName').value = 'Мой комикс';
+        saveHistory();
+        renderAll();
+        showToast('Новый проект создан');
     }
 });
 
@@ -814,20 +854,12 @@ document.getElementById('template1Btn').addEventListener('click', function () {
 });
 document.getElementById('template2Btn').addEventListener('click', function () {
     const w = (CANVAS_W - 150) / 2;
-    applyTemplate([
-        [50, 50, w, CANVAS_H - 100],
-        [CANVAS_W / 2 + 50, 50, w, CANVAS_H - 100],
-    ]);
+    applyTemplate([[50, 50, w, CANVAS_H - 100], [CANVAS_W / 2 + 50, 50, w, CANVAS_H - 100]]);
     showToast('Шаблон: две панели');
 });
 document.getElementById('template4Btn').addEventListener('click', function () {
     const w = (CANVAS_W - 150) / 2, h = (CANVAS_H - 150) / 2;
-    applyTemplate([
-        [50, 50, w, h],
-        [CANVAS_W / 2 + 50, 50, w, h],
-        [50, CANVAS_H / 2 + 50, w, h],
-        [CANVAS_W / 2 + 50, CANVAS_H / 2 + 50, w, h],
-    ]);
+    applyTemplate([[50, 50, w, h], [CANVAS_W/2+50, 50, w, h], [50, CANVAS_H/2+50, w, h], [CANVAS_W/2+50, CANVAS_H/2+50, w, h]]);
     showToast('Шаблон: сетка 2x2');
 });
 document.getElementById('template9Btn').addEventListener('click', function () {
@@ -881,7 +913,7 @@ document.getElementById('saveBtn').addEventListener('click', function () {
 });
 
 document.getElementById('shareBtn').addEventListener('click', function () {
-    alert('Скоро: публикация в ВК и ТГ в один клик!\n\nА пока — сохрани PNG и поделись вручную.');
+    alert('Скоро: публикация в ВК и ТГ в один клик!');
 });
 
 let pageCount = 1;
@@ -892,17 +924,25 @@ document.getElementById('addPageBtn').addEventListener('click', function () {
     thumb.dataset.page = pageCount;
     thumb.innerHTML = '<span>Стр ' + pageCount + '</span><span class="page-num">' + pageCount + '</span>';
     document.getElementById('addPageBtn').before(thumb);
-    document.getElementById('totalPages').textContent = pageCount;
     showToast('Добавлена страница ' + pageCount);
 });
 
 function updateProperties() {
     const toolNames = { brush: 'Кисть', eraser: 'Ластик', panel: 'Панель', text: 'Текст' };
-    document.getElementById('currentTool').textContent = toolNames[currentTool] || currentTool;
-    // document.getElementById('currentColor').textContent = currentColor;
-    document.getElementById('currentThickness').textContent = currentThickness;
+    const toolEl = document.getElementById('currentTool');
+    const thicknessEl = document.getElementById('currentThickness');
+    
+    if (toolEl) toolEl.textContent = toolNames[currentTool] || currentTool;
+    if (thicknessEl) thicknessEl.innerHTML = '<span id="thicknessVal">' + currentThickness + '</span> px';
 }
 
-saveHistory();
+// Пытаемся загрузить сохранённый проект
+const loaded = loadFromLocalStorage();
+if (loaded) {
+    console.log('Проект загружен из localStorage');
+    showToast('Проект восстановлен');
+} else {
+    saveHistory();
+}
 renderAll();
-console.log('Suver Pro Editor v2.0 loaded — layers + panel zoom');
+console.log('Suver Pro Editor v2.3 loaded — autosave enabled');

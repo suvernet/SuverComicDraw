@@ -3,18 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Suver Pro Editor — студия комиксов</title>
-    <link rel="icon" type="image/ico" href="/assets/favicon.ico">
-    <link rel="icon" type="image/png" href="/assets/favicon.png">
-    <link rel="apple-touch-icon" href="/assets/favicon.png">
+    <title>Suver Pro Editor</title>
     <link rel="stylesheet" href="css/editor.css">
-
+    <link rel="icon" type="image/png" href="/assets/favicon.png">
 </head>
 <body>
 
     <header class="topbar">
         <a href="/" class="logo">
-        <img class="img_logo" src="assets/logo.png" alt="logo">
+            <svg viewBox="0 0 530 530" xmlns="http://www.w3.org/2000/svg">
+                <g transform="translate(0,530) scale(0.1,-0.1)" stroke="none">
+                    <path fill="#0c101f" d="M490 5293 c-8 -2 -62 -27 -119 -55 -81 -39 -119 -65 -177 -120 -63 -61 -82 -87 -131 -187 l-58 -116 0 -2165 0 -2165 58 -116 c49 -100 68 -126 131 -187 58 -55 97 -82 182 -124 l109 -53 2165 0 2165 0 109 53 c85 42 124 69 182 124 63 61 82 87 131 187 l58 116 0 2165 0 2165 -58 116 c-49 100 -68 126 -131 187 -58 55 -97 82 -182 124 l-109 53 -2155 2 c-1185 1 -2162 -1 -2170 -4z m2510 -158 c547 -84 1028 -324 1405 -699 392 -391 633 -875 721 -1446 25 -161 25 -519 0 -680 -44 -285 -114 -515 -231 -758 -381 -788 -1139 -1317 -2009 -1401 -843 -82 -1700 295 -2210 974 -114 151 -177 254 -262 430 -341 702 -337 1504 11 2210 131 267 275 467 484 675 404 401 924 644 1516 710 116 13 452 4 575 -15z"/>
+                    <path fill="#ffffff" d="M2414 5080 c-573 -60 -1085 -308 -1491 -721 -136 -139 -183 -197 -291 -359 -109 -161 -210 -371 -274 -563 -85 -258 -115 -432 -125 -712 -14 -417 66 -789 248 -1155 344 -694 954 -1165 1704 -1315 168 -33 289 -45 472 -45 641 0 1221 237 1687 690 386 375 626 841 708 1375 29 193 32 568 5 730 -62 371 -192 710 -384 1000 -377 569 -975 952 -1648 1056 -147 23 -478 33 -611 19z m1866 -687 c0 -5 -19 -16 -43 -26 -75 -31 -223 -133 -295 -204 -116 -114 -206 -270 -265 -458 -62 -199 -82 -370 -102 -883 -21 -535 -38 -699 -101 -931 -160 -592 -626 -915 -1451 -1005 -106 -12 -247 -16 -560 -16 -367 0 -464 5 -443 23 3 2 48 33 100 68 117 79 261 216 346 329 35 47 91 139 124 205 131 265 184 506 235 1072 32 353 50 490 81 633 63 282 140 455 284 633 238 296 666 482 1265 551 129 15 825 22 825 9z"/>
+                </g>
+            </svg>
             <span>Suver<b>Pro</b></span>
         </a>
 
@@ -35,6 +37,9 @@
             </button>
             <button class="icon-btn" id="backToOverviewBtn" title="Назад к раскадровке" style="display:none">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+            </button>
+            <button class="icon-btn" id="newProjectBtn" title="Новый проект">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
             </button>
             <button class="btn-share" id="shareBtn">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
@@ -89,19 +94,6 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="10" y="3" width="5" height="5" rx="1"/><rect x="17" y="3" width="5" height="5" rx="1"/><rect x="3" y="10" width="5" height="5" rx="1"/><rect x="10" y="10" width="5" height="5" rx="1"/><rect x="17" y="10" width="5" height="5" rx="1"/><rect x="3" y="17" width="5" height="5" rx="1"/><rect x="10" y="17" width="5" height="5" rx="1"/><rect x="17" y="17" width="5" height="5" rx="1"/></svg>
                 <span>9 кадров</span>
             </button>
-
-            <div class="tool-separator"></div>
-
-
-
-            <div class="color-picker-wrap" title="Цвет">
-                <input type="color" id="colorPicker" value="#000000">
-            </div>
-
-            <div class="thickness-wrap">
-                <input type="range" id="thickness" min="1" max="30" value="4">
-                <div class="thickness-label"><span id="thicknessVal">4</span>px</div>
-            </div>
         </aside>
 
         <main class="canvas-area">
@@ -113,6 +105,7 @@
                 <div class="prop-title">Инструмент</div>
                 <div class="prop-value" id="currentTool">Кисть</div>
             </div>
+
             <div class="prop-section">
                 <div class="prop-title">Цвет</div>
                 <div class="color-picker-panel">
@@ -132,21 +125,13 @@
                 <div class="color-recent-title">Пресеты</div>
                 <div class="color-presets" id="colorPresets"></div>
             </div>
+
             <div class="prop-section">
                 <div class="prop-title">Толщина</div>
-                <div class="prop-value"><span id="currentThickness">4</span> px</div>
-            </div>
-            <div class="prop-section">
-                <div class="prop-title">Размер холста</div>
-                <div class="prop-value">1200 × 800</div>
-            </div>
-            <div class="prop-section">
-                <div class="prop-title">Страница</div>
-                <div class="prop-value"><span id="currentPage">1</span> из <span id="totalPages">1</span></div>
-            </div>
-            <div class="prop-section">
-                <div class="prop-title">История</div>
-                <div class="prop-value" id="historyCounter">Шаг 1 из 1</div>
+                <div class="thickness-control">
+                    <input type="range" id="thicknessInput" min="1" max="50" value="2" class="thickness-slider">
+                    <div class="thickness-value" id="currentThickness"><span id="thicknessVal">2</span> px</div>
+                </div>
             </div>
 
             <div class="prop-section">
@@ -156,8 +141,14 @@
                     <button class="icon-btn" id="addLayerBtn" title="Добавить слой" style="width:32px;height:32px">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                     </button>
-                    <button class="icon-btn" id="removeLayerBtn" title="Удалить слой" style="width:32px;height:32px">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    <button class="icon-btn" id="duplicateLayerBtn" title="Дублировать слой" style="width:32px;height:32px">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    </button>
+                    <button class="icon-btn" id="mergeDownBtn" title="Объединить со слоем ниже" style="width:32px;height:32px">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+                    </button>
+                    <button class="icon-btn" id="mergeAllBtn" title="Объединить все слои" style="width:32px;height:32px">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg>
                     </button>
                     <button class="icon-btn" id="layerUpBtn" title="Слой вверх" style="width:32px;height:32px">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
@@ -165,9 +156,11 @@
                     <button class="icon-btn" id="layerDownBtn" title="Слой вниз" style="width:32px;height:32px">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
                     </button>
+                    <button class="icon-btn" id="removeLayerBtn" title="Удалить слой" style="width:32px;height:32px">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    </button>
                 </div>
             </div>
-            
         </aside>
     </div>
 
@@ -180,7 +173,6 @@
     </div>
 
     <script src="https://unpkg.com/konva@9/konva.min.js"></script>
-
-<script src="js/editor.js"></script>
+    <script src="js/editor.js"></script>
 </body>
 </html>
