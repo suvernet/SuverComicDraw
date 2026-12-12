@@ -406,7 +406,7 @@ stage.on('mousemove touchmove', function (e) {
     if (e.evt.button === 1) return; // Игнорируем среднюю кнопку
 
     if (isDraggingPanel && dragPanelIndex >= 0) {
-        const pos = stage.getCanvasCoords();
+        const pos = getCanvasCoords();
         panelStates[dragPanelIndex].x = pos.x - dragOffsetX;
         panelStates[dragPanelIndex].y = pos.y - dragOffsetY;
         renderAll();
