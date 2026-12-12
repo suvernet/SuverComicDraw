@@ -151,6 +151,18 @@ function clearLocalStorage() {
     showToast('Проект сброшен');
 }
 
+// === КООРДИНАТЫ С УЧЁТОМ ЗУМА ===
+function getCanvasCoords() {
+    const pos = stage.getPointerPosition();
+    if (!pos) return { x: 0, y: 0 };
+    const scale = stage.scale();
+    const stagePos = stage.position();
+    return {
+        x: (pos.x - stagePos.x) / scale.x,
+        y: (pos.y - stagePos.y) / scale.y
+    };
+}
+
 function findPanelAt(x, y) {
     for (let i = panelStates.length - 1; i >= 0; i--) {
         const p = panelStates[i];
@@ -291,8 +303,9 @@ function updateBackButton() {
 // === РИСОВАНИЕ ===
 stage.on('mousedown touchstart', function (e) {
     if (currentTool !== 'brush' && currentTool !== 'eraser') return;
+    if (e.evt.button === 1) return;
     
-    const pos = stage.getPointerPosition();
+    const pos = getCanvasCoords();
     const panel = findPanelAt(pos.x, pos.y);
     
     isDrawing = true;
@@ -314,13 +327,14 @@ stage.on('mousedown touchstart', function (e) {
 stage.on('mousemove touchmove', function (e) {
     if (!isDrawing || !currentLine) return;
     
-    const pos = stage.getPointerPosition();
+    const pos = getCanvasCoords();
     currentLine.points(currentLine.points().concat([pos.x, pos.y]));
     drawingLayer.batchDraw();
 });
 
 stage.on('mouseup touchend', function (e) {
     if (!isDrawing || !currentLine) return;
+    const pos = getCanvasCoords();
     
     isDrawing = false;
     
@@ -351,8 +365,9 @@ let isCreatingPanel = false, createStart = null, createPreview = null;
 stage.on('mousedown touchstart', function (e) {
     if (editingPanelIndex >= 0) return;
     if (currentTool !== 'panel') return;
+    if (e.evt.button === 1) return; // Игнорируем среднюю кнопку
 
-    const pos = stage.getPointerPosition();
+    const pos = getCanvasCoords();
     const panel = findPanelAt(pos.x, pos.y);
 
     if (panel && selectedPanelIndex === panel.index) {
@@ -387,9 +402,11 @@ stage.on('mousedown touchstart', function (e) {
 
 stage.on('mousemove touchmove', function (e) {
     if (editingPanelIndex >= 0) return;
+    if (currentTool !== 'panel') return;
+    if (e.evt.button === 1) return; // Игнорируем среднюю кнопку
 
     if (isDraggingPanel && dragPanelIndex >= 0) {
-        const pos = stage.getPointerPosition();
+        const pos = stage.getCanvasCoords();
         panelStates[dragPanelIndex].x = pos.x - dragOffsetX;
         panelStates[dragPanelIndex].y = pos.y - dragOffsetY;
         renderAll();
@@ -417,6 +434,10 @@ stage.on('mousemove touchmove', function (e) {
 
 stage.on('mouseup touchend', function (e) {
     if (editingPanelIndex >= 0) return;
+    if (currentTool !== 'panel') return;
+    if (e.evt.button === 1) return; // Игнорируем среднюю кнопку
+
+    const pos = getCanvasCoords();
 
     if (isDraggingPanel) { isDraggingPanel = false; dragPanelIndex = -1; saveHistory(); return; }
     if (isResizingPanel) { isResizingPanel = false; resizePanelIndex = -1; saveHistory(); return; }
@@ -436,6 +457,100 @@ stage.on('mouseup touchend', function (e) {
             panelLayer.draw();
         }
     }
+});
+
+// === ЗУМ И ПАНОРАМИРОВАНИЕ ===
+let currentZoom = 1;
+let isPanning = false;
+let panStart = { x: 0, y: 0 };
+let stageStart = { x: 0, y: 0 };
+
+// Зум колёсиком (Ctrl + Wheel)
+stage.on('wheel', function (e) {
+    if (!e.evt.ctrlKey) return;
+    e.evt.preventDefault();
+    
+    const oldScale = stage.scaleX();
+    const pointer = stage.getPointerPosition();
+    const mousePointTo = {
+        x: (pointer.x - stage.x()) / oldScale,
+        y: (pointer.y - stage.y()) / oldScale,
+    };
+    
+    const delta = e.evt.deltaY > 0 ? -0.1 : 0.1;
+    let newScale = oldScale + delta;
+    newScale = Math.max(0.1, Math.min(newScale, 5)); // Ограничение от 10% до 500%
+    
+    stage.scale({ x: newScale, y: newScale });
+    const newPos = {
+        x: pointer.x - mousePointTo.x * newScale,
+        y: pointer.y - mousePointTo.y * newScale,
+    };
+    stage.position(newPos);
+    stage.batchDraw();
+    
+    currentZoom = newScale;
+    updateZoomUI();
+});
+
+// Панорамирование (Средняя кнопка мыши)
+stage.on('mousedown', function (e) {
+    if (e.evt.button === 1) {
+        isPanning = true;
+        panStart = { x: e.evt.clientX, y: e.evt.clientY };
+        stageStart = { x: stage.x(), y: stage.y() };
+        stage.container().style.cursor = 'grabbing';
+        e.evt.preventDefault();
+    }
+});
+
+stage.on('mousemove', function (e) {
+    if (!isPanning) return;
+    const dx = e.evt.clientX - panStart.x;
+    const dy = e.evt.clientY - panStart.y;
+    stage.position({
+        x: stageStart.x + dx,
+        y: stageStart.y + dy,
+    });
+    stage.batchDraw();
+});
+
+stage.on('mouseup', function (e) {
+    if (e.evt.button === 1 && isPanning) {
+        isPanning = false;
+        stage.container().style.cursor = currentTool === 'panel' ? 'crosshair' : 'default';
+    }
+});
+
+// Кнопки зума
+function applyZoom(newScale) {
+    newScale = Math.max(0.1, Math.min(newScale, 5));
+    const center = { x: CANVAS_W / 2, y: CANVAS_H / 2 };
+    const mousePointTo = {
+        x: (center.x - stage.x()) / stage.scaleX(),
+        y: (center.y - stage.y()) / stage.scaleY(),
+    };
+    stage.scale({ x: newScale, y: newScale });
+    const newPos = {
+        x: center.x - mousePointTo.x * newScale,
+        y: center.y - mousePointTo.y * newScale,
+    };
+    stage.position(newPos);
+    stage.batchDraw();
+    currentZoom = newScale;
+    updateZoomUI();
+}
+
+function updateZoomUI() {
+    const el = document.getElementById('zoomLevelText');
+    if (el) el.textContent = Math.round(currentZoom * 100) + '%';
+}
+
+document.getElementById('zoomInBtn').addEventListener('click', function () { applyZoom(currentZoom + 0.2); });
+document.getElementById('zoomOutBtn').addEventListener('click', function () { applyZoom(currentZoom - 0.2); });
+document.getElementById('zoomResetBtn').addEventListener('click', function () { 
+    stage.position({ x: 0, y: 0 });
+    applyZoom(1); 
 });
 
 // === ИНСТРУМЕНТЫ ===
