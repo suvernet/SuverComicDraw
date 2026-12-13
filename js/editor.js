@@ -1050,8 +1050,88 @@ document.getElementById('saveBtn').addEventListener('click', function () {
     img.src = dataURL;
 });
 
-document.getElementById('shareBtn').addEventListener('click', function () {
-    alert('Скоро: публикация в ВК и ТГ в один клик!');
+// === ШЕРИНГ ===
+async function generateShareImage() {
+    const dataURL = stage.toDataURL({ pixelRatio: 2 });
+    const img = new Image();
+    img.onload = function () {
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = img.width;
+        tempCanvas.height = img.height;
+        const ctx = tempCanvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        
+        const wmH = 50, wmY = img.height - wmH;
+        ctx.fillStyle = 'rgba(10, 13, 24, 0.85)';
+        ctx.fillRect(0, wmY, img.width, wmH);
+        ctx.fillStyle = '#feca57';
+        ctx.font = 'bold 22px -apple-system, sans-serif';
+        ctx.fillText('Создано в Suver Pro', 20, wmY + 32);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '20px -apple-system, sans-serif';
+        ctx.fillText('suver.pro', img.width - 110, wmY + 32);
+        
+        return tempCanvas.toDataURL('image/png');
+    };
+    img.src = dataURL;
+    return new Promise(resolve => { img.onload = () => resolve(tempCanvas.toDataURL('image/png')); });
+}
+
+document.getElementById('shareVkBtn').addEventListener('click', async function () {
+    const projectName = document.getElementById('projectName').value || 'Мой комикс';
+    const shareUrl = 'https://suver.pro';
+    const shareText = `${projectName} — комикс, созданный в Suver Pro`;
+    
+    // Сохраняем PNG
+    document.getElementById('saveBtn').click();
+    
+    // Открываем ВК
+    const vkUrl = `https://vk.com/share.php?url=${encodeURIComponent(shareUrl)}&title=${encodeURIComponent(shareText)}&description=${encodeURIComponent('Студия комиксов в твоём браузере')}`;
+    window.open(vkUrl, '_blank', 'width=600,height=400');
+    
+    showToast('PNG сохранён! Прикрепи его в ВК');
+});
+
+document.getElementById('shareTgBtn').addEventListener('click', async function () {
+    const projectName = document.getElementById('projectName').value || 'Мой комикс';
+    const shareUrl = 'https://suver.pro';
+    const shareText = `${projectName} — комикс, созданный в Suver Pro`;
+    
+    // Сохраняем PNG
+    document.getElementById('saveBtn').click();
+    
+    // Открываем ТГ
+    const tgUrl = `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`;
+    window.open(tgUrl, '_blank', 'width=600,height=400');
+    
+    showToast('PNG сохранён! Прикрепи его в ТГ');
+});
+
+document.getElementById('shareNativeBtn').addEventListener('click', async function () {
+    const projectName = document.getElementById('projectName').value || 'Мой комикс';
+    
+    try {
+        const dataURL = stage.toDataURL({ pixelRatio: 2 });
+        const blob = await (await fetch(dataURL)).blob();
+        const file = new File([blob], `${projectName}.png`, { type: 'image/png' });
+        
+        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+                files: [file],
+                title: projectName,
+                text: 'Комикс, созданный в Suver Pro',
+            });
+            showToast('Меню публикации открыто!');
+        } else {
+            // Фоллбэк для десктопа
+            document.getElementById('saveBtn').click();
+            showToast('Файл сохранён. На ПК прикрепи его в ВК/ТГ вручную');
+        }
+    } catch (e) {
+        console.warn('Web Share API error:', e);
+        document.getElementById('saveBtn').click();
+        showToast('Файл сохранён. На ПК прикрепи его в ВК/ТГ вручную');
+    }
 });
 
 let pageCount = 1;
@@ -1091,3 +1171,14 @@ if (loaded) {
 }
 renderAll();
 console.log('Suver Pro Editor v2.3 loaded — autosave enabled');
+
+document.getElementById('templateBtn').addEventListener('click', function () {
+    const dropdown = document.getElementById('templateDropdown');
+    dropdown.style.display = dropdown.style.display === 'none' ? 'block' : 'none';
+});
+
+document.addEventListener('click', function (e) {
+    if (!e.target.closest('#templateBtn') && !e.target.closest('#templateDropdown')) {
+        document.getElementById('templateDropdown').style.display = 'none';
+    }
+});
