@@ -468,10 +468,16 @@ body {
     .tool-btn { width: 44px; height: 44px; }
 }
 
-/* === МЕНЮ ШАБЛОНОВ ПОВЕРХ ХОЛСТА === */
+/* === DROPDOWN ШАБЛОНОВ (FIXED, ПОВЕРХ ВСЕГО) === */
 #templateDropdown {
-    z-index: 9999 !important; /* ЖЁСТКО поверх Konva canvas */
-    backdrop-filter: blur(10px); /* Лёгкое размытие фона для красоты */
+    position: fixed !important;
+    z-index: 999999 !important;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px;
+    min-width: 160px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.6);
 }
 
 #templateDropdown .tool-btn {
@@ -480,8 +486,9 @@ body {
     flex-direction: row !important;
     justify-content: flex-start !important;
     padding: 0 12px !important;
-    font-size: 0.85rem !important;
     margin-bottom: 4px !important;
+    font-size: 0.85rem !important;
+    border-radius: 6px !important;
 }
 
 #templateDropdown .tool-btn:last-child {

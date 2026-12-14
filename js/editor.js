@@ -1317,10 +1317,34 @@ updateCanvasSize();
 renderAll();
 console.log('Suver Pro Editor v2.3 loaded — autosave enabled');
 
-document.getElementById('templateBtn').addEventListener('click', function () {
-    const dropdown = document.getElementById('templateDropdown');
-    dropdown.style.display = dropdown.style.display === 'none' ? 'block' : 'none';
-});
+// === DROPDOWN ШАБЛОНОВ (FIXED ПОЗИЦИОНИРОВАНИЕ) ===
+const templateBtn = document.getElementById('templateBtn');
+const templateDropdown = document.getElementById('templateDropdown');
+
+if (templateBtn && templateDropdown) {
+    templateBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        
+        if (templateDropdown.style.display === 'none' || templateDropdown.style.display === '') {
+            // Вычисляем координаты кнопки относительно viewport
+            const rect = templateBtn.getBoundingClientRect();
+            templateDropdown.style.position = 'fixed';
+            templateDropdown.style.left = (rect.right + 8) + 'px';
+            templateDropdown.style.top = rect.top + 'px';
+            templateDropdown.style.display = 'block';
+            templateDropdown.style.zIndex = '999999';
+        } else {
+            templateDropdown.style.display = 'none';
+        }
+    });
+    
+    // Закрытие при клике вне dropdown
+    document.addEventListener('click', function (e) {
+        if (!e.target.closest('#templateBtn') && !e.target.closest('#templateDropdown')) {
+            templateDropdown.style.display = 'none';
+        }
+    });
+}
 
 document.addEventListener('click', function (e) {
     if (!e.target.closest('#templateBtn') && !e.target.closest('#templateDropdown')) {
