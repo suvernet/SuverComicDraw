@@ -1,5 +1,27 @@
-const CANVAS_W = 1200;
-const CANVAS_H = 800;
+// Динамические размеры холста — заполняют весь экран
+let CANVAS_W = window.innerWidth - 350; // минус ширина панелей (72px + 240px + отступы)
+let CANVAS_H = window.innerHeight - 120; // минус высота topbar и pages-bar
+
+function updateCanvasSize() {
+    CANVAS_W = window.innerWidth - 350;
+    CANVAS_H = window.innerHeight - 120;
+    
+    // Минимальные размеры, чтобы холст не схлопнулся
+    CANVAS_W = Math.max(800, CANVAS_W);
+    CANVAS_H = Math.max(600, CANVAS_H);
+    
+    stage.width(CANVAS_W);
+    stage.height(CANVAS_H);
+    bgRect.width(CANVAS_W);
+    bgRect.height(CANVAS_H);
+    stage.batchDraw();
+    
+    console.log(`🐧 Холст: ${CANVAS_W}x${CANVAS_H}`);
+}
+
+// Следим за изменением размера окна
+window.addEventListener('resize', updateCanvasSize);
+
 const MAX_HISTORY = 50;
 const STORAGE_KEY = 'suverpro_project';
 const STORAGE_VERSION = 1;
@@ -1169,6 +1191,129 @@ if (loaded) {
 } else {
     saveHistory();
 }
+
+// ==========================================
+// === ЭКСПОРТ И ИМПОРТ ПРОЕКТА (.suver) ===
+// ==========================================
+
+// 1. Создаём скрытый input для выбора файла
+const suverFileInput = document.createElement('input');
+suverFileInput.type = 'file';
+suverFileInput.accept = '.suver';
+suverFileInput.style.display = 'none';
+document.body.appendChild(suverFileInput);
+
+// 2. Функция экспорта
+function exportToSuver() {
+    const projectName = document.getElementById('projectName').value || 'Мой комикс';
+    const safeName = projectName.replace(/[^a-z0-9а-яё]/gi, '_');
+    const data = {
+        version: STORAGE_VERSION,
+        projectName: projectName,
+        panelStates: panelStates,
+        layers: layers,
+        activeLayerId: activeLayerId,
+        brushThickness: brushThickness,
+        eraserThickness: eraserThickness,
+        panelThickness: panelThickness,
+        currentColor: currentColor,
+        currentHue: currentHue,
+        currentSat: currentSat,
+        currentLight: currentLight,
+        recentColors: recentColors,
+        exportedAt: new Date().toISOString()
+    };
+    
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = safeName + '.suver';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast('Проект сохранён как .suver 🐧');
+}
+
+// 3. Функция импорта
+function importFromSuver(file) {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const data = JSON.parse(e.target.result);
+            if (!data || data.version !== STORAGE_VERSION) {
+                showToast('Ошибка: неверная версия файла .suver');
+                return;
+            }
+            panelStates = data.panelStates || [];
+            layers = data.layers || [{ id: 1, name: 'Слой 1', visible: true, lines: [] }];
+            activeLayerId = data.activeLayerId || 1;
+            
+            if (data.projectName) document.getElementById('projectName').value = data.projectName;
+            brushThickness = data.brushThickness !== undefined ? data.brushThickness : 2;
+            eraserThickness = data.eraserThickness !== undefined ? data.eraserThickness : 10;
+            panelThickness = data.panelThickness !== undefined ? data.panelThickness : 3;
+            
+            if (data.currentColor) {
+                currentColor = data.currentColor;
+                currentHue = data.currentHue || 0;
+                currentSat = data.currentSat || 0;
+                currentLight = data.currentLight || 0;
+                updateColorFromHSL();
+            }
+            if (data.recentColors) {
+                recentColors = data.recentColors;
+                renderRecentColors();
+            }
+            
+            nextLayerId = Math.max(...layers.map(l => l.id)) + 1;
+            nextLayerNum = layers.length + 1;
+            history = [];
+            historyStep = -1;
+            editingPanelIndex = -1;
+            selectedPanelIndex = -1;
+            
+            renderAll();
+            saveHistory();
+            showToast('Проект успешно загружен! 🚀');
+        } catch (err) {
+            console.error('Ошибка парсинга .suver:', err);
+            showToast('Ошибка: файл повреждён');
+        }
+    };
+    reader.readAsText(file);
+}
+
+// 4. Привязываем кнопку загрузки
+const loadBtn = document.getElementById('loadProjectBtn');
+if (loadBtn) {
+    loadBtn.addEventListener('click', () => {
+        if (confirm('Загрузить проект? Текущий несохранённый прогресс будет заменён.')) {
+            suverFileInput.click();
+        }
+    });
+}
+
+suverFileInput.addEventListener('change', function(e) {
+    if (e.target.files.length > 0) {
+        importFromSuver(e.target.files[0]);
+        suverFileInput.value = ''; // Сброс для повторного выбора
+    }
+});
+
+// 5. Привязываем двойной клик к кнопке сохранения
+const saveBtn = document.getElementById('saveBtn');
+if (saveBtn) {
+    saveBtn.addEventListener('dblclick', function(e) {
+        e.preventDefault(); // Отменяем стандартный одинарный клик
+        exportToSuver();
+    });
+}
+
+// Устанавливаем размер холста при загрузке
+updateCanvasSize();
+
 renderAll();
 console.log('Suver Pro Editor v2.3 loaded — autosave enabled');
 
