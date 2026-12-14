@@ -1,7 +1,7 @@
-<!-- 
-  Файл: editor.html 
-  Назначение: Основной интерфейс веб-редактора комиксов Suver Pro. 
-  Содержит разметку холста, панелей инструментов, свойств и навигации.
+<!--
+  Файл: editor.html
+  Назначение: Основной интерфейс веб-редактора комиксов Suver Pro (v3.3).
+  Иконки: Lucide SVG. Меню: Файл/Правка/Вид/Справка.
 -->
 <!DOCTYPE html>
 <html lang="ru">
@@ -9,9 +9,25 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Suver Pro Editor</title>
-    <link rel="stylesheet" href="css/editor.css">
+
+    <!-- Comic Neue (fallback) + Bangers — через Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Comic+Neue:wght@400;700&display=swap" rel="stylesheet">
+
+    <!-- Anime Ace v2.0 — ТОЛЬКО url(), без local(), font-display: block -->
+    <style>
+    @font-face {
+        font-family: 'Anime Ace';
+        src: url('assets/fonts/Anime Ace.ttf') format('truetype');
+        font-weight: normal;
+        font-style: normal;
+        font-display: block;
+    }
+    </style>
+
+    <link rel="stylesheet" href="css/editor.css?v=10">
     <link rel="icon" type="image/png" href="/assets/favicon.png">
-    <link rel="icon" type="image/ico" href="/assets/favicon.ico">
 </head>
 <body>
 
@@ -30,42 +46,14 @@
 
         <input type="text" class="project-name" value="Мой комикс" id="projectName">
 
-        <div class="top-actions">
-            <div style="display:flex;align-items:center;gap:4px;margin-right:10px;">
-                <button class="icon-btn" id="zoomOutBtn" title="Уменьшить" style="width:32px;height:32px">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                </button>
-                <span id="zoomLevelText" style="color:var(--muted);font-size:0.8rem;min-width:40px;text-align:center;">100%</span>
-                <button class="icon-btn" id="zoomInBtn" title="Увеличить" style="width:32px;height:32px">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                </button>
-                <button class="icon-btn" id="zoomResetBtn" title="Сбросить зум" style="width:32px;height:32px">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-                </button>
-            </div>
-            <button class="icon-btn" id="undoBtn" title="Отменить (Ctrl+Z)" disabled>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>
-            </button>
-            <button class="icon-btn" id="redoBtn" title="Повторить (Ctrl+Y)" disabled>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 15-6.7L21 13"/></svg>
-            </button>
-            <button class="icon-btn" id="saveBtn" title="Сохранить PNG (Двойной клик: сохранить .suver)">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-            </button>
-            <button class="icon-btn" id="clearBtn" title="Очистить холст">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-            </button>
-            <button class="icon-btn" id="backToOverviewBtn" title="Назад к раскадровке" style="display:none">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
-            </button>
-            <!-- НОВАЯ КНОПКА ЗАГРУЗКИ .SUVER -->
-            <button class="icon-btn" id="loadProjectBtn" title="Загрузить проект (.suver)">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-            </button>
-            <button class="icon-btn" id="newProjectBtn" title="Новый проект">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
-            </button>
+        <nav class="menu-bar" id="menuBar">
+            <div class="menu-item" data-menu="file">Файл</div>
+            <div class="menu-item" data-menu="edit">Правка</div>
+            <div class="menu-item" data-menu="view">Вид</div>
+            <div class="menu-item" data-menu="help">Справка</div>
+        </nav>
 
+        <div class="top-actions">
             <div style="display:flex;gap:4px;">
                 <button class="btn-share" id="shareVkBtn" title="Поделиться в ВК" style="background:#4a76a8;padding:0.2rem 0.5rem;">
                     <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M12.785 16.241s.288-.032.436-.194c.136-.148.132-.427.132-.427s-.02-1.304.587-1.496c.598-.189 1.367 1.258 2.182 1.814.616.42 1.084.328 1.084.328l2.177-.03s1.14-.07.599-.964c-.044-.073-.314-.661-1.618-1.869-1.366-1.265-1.183-1.059.462-3.246.999-1.332 1.398-2.146 1.273-2.494-.12-.332-.856-.244-.856-.244l-2.45.015s-.182-.025-.317.056c-.132.079-.217.263-.217.263s-.39 1.037-.91 1.92c-1.096 1.86-1.534 1.96-1.713 1.842-.417-.272-.313-1.09-.313-1.672 0-1.82.276-2.578-.537-2.774-.27-.065-.468-.108-1.157-.115-.884-.009-1.633.003-2.057.21-.281.138-.498.444-.366.462.163.022.531.099.727.365.253.345.244 1.12.244 1.12s.145 2.13-.34 2.392c-.333.181-.79-.189-1.77-1.886-.502-.87-.88-1.828-.88-1.828s-.073-.178-.203-.274c-.158-.116-.378-.153-.378-.153l-2.327.015s-.35.01-.478.162c-.114.135-.009.413-.009.413s1.837 4.304 3.917 6.473c1.907 1.987 4.072 1.856 4.072 1.856h.982z"/></svg>
@@ -73,8 +61,8 @@
                 <button class="btn-share" id="shareTgBtn" title="Поделиться в Telegram" style="background:#0088cc;padding:0.5rem 0.8rem;">
                     <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>
                 </button>
-                <button class="btn-share" id="shareNativeBtn" title="Поделиться (мобильные)" style="background:var(--amber);color:var(--bg-dark);padding:0.5rem 0.8rem;">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                <button class="btn-share" id="shareNativeBtn" title="Поделиться" style="background:var(--amber);color:var(--bg-dark);padding:0.5rem 0.8rem;">
+                    <i data-lucide="share-2" style="width:16px;height:16px;color:var(--bg-dark);"></i>
                 </button>
             </div>
         </div>
@@ -82,37 +70,30 @@
 
     <div class="workspace">
         <aside class="tools">
-            <button class="tool-btn active" data-tool="brush" title="Кисть">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg>
+            <button class="tool-btn active" data-tool="brush" title="Кисть (B)">
+                <i data-lucide="paintbrush"></i>
                 <span>Кисть</span>
             </button>
-
-            <button class="tool-btn" data-tool="eraser" title="Ластик">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+            <button class="tool-btn" data-tool="eraser" title="Ластик (E)">
+                <i data-lucide="eraser"></i>
                 <span>Ластик</span>
             </button>
-
             <div class="tool-separator"></div>
-
-            <button class="tool-btn" data-tool="panel" title="Панель">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+            <button class="tool-btn" data-tool="panel" title="Панель (P)">
+                <i data-lucide="frame"></i>
                 <span>Панель</span>
             </button>
-
-            <button class="tool-btn" data-tool="text" title="Текст">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9.5" y1="20" x2="14.5" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+            <button class="tool-btn" data-tool="text" title="Текст (T)">
+                <i data-lucide="type"></i>
                 <span>Текст</span>
             </button>
-
             <div class="tool-separator"></div>
-
             <div style="position:relative;">
                 <button class="tool-btn" id="templateBtn" title="Шаблоны панелей">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+                    <i data-lucide="layout-grid"></i>
                     <span>Шаблоны</span>
                 </button>
             </div>
-
         </aside>
 
         <main class="canvas-area">
@@ -120,11 +101,6 @@
         </main>
 
         <aside class="properties">
-            <div class="prop-section">
-                <div class="prop-title">Инструмент</div>
-                <div class="prop-value" id="currentTool">Кисть</div>
-            </div>
-
             <div class="prop-section">
                 <div class="prop-title">Цвет</div>
                 <div class="color-picker-panel">
@@ -144,96 +120,138 @@
                 <div class="color-recent-title">Пресеты</div>
                 <div class="color-presets" id="colorPresets"></div>
             </div>
-
             <div class="prop-section">
-                <div class="prop-title">Толщина</div>
+                <div class="prop-title" id="thicknessLabel">Толщина кисти</div>
                 <div class="thickness-control">
                     <input type="range" id="thicknessInput" min="1" max="50" value="2" class="thickness-slider">
                     <div class="thickness-value" id="currentThickness"><span id="thicknessVal">2</span> px</div>
                 </div>
             </div>
-
             <div class="prop-section">
                 <div class="prop-title">Слои</div>
-                <div id="layersList" style="display:flex;flex-direction:column;gap:4px;margin-bottom:8px"></div>
-                <div style="display:flex;gap:4px;flex-wrap:wrap">
-                    <button class="icon-btn" id="addLayerBtn" title="Добавить слой" style="width:32px;height:32px">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                    </button>
-                    <button class="icon-btn" id="duplicateLayerBtn" title="Дублировать слой" style="width:32px;height:32px">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                    </button>
-                    <button class="icon-btn" id="mergeDownBtn" title="Объединить со слоем ниже" style="width:32px;height:32px">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
-                    </button>
-                    <button class="icon-btn" id="mergeAllBtn" title="Объединить все слои" style="width:32px;height:32px">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg>
-                    </button>
-                    <button class="icon-btn" id="layerUpBtn" title="Слой вверх" style="width:32px;height:32px">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
-                    </button>
-                    <button class="icon-btn" id="layerDownBtn" title="Слой вниз" style="width:32px;height:32px">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
-                    </button>
-                    <button class="icon-btn" id="removeLayerBtn" title="Удалить слой" style="width:32px;height:32px">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                    </button>
+                <div class="gimp-layers-container">
+                    <div class="gimp-layers-top-controls">
+                        <div class="gimp-control-row">
+                            <label for="layer-blend-mode-global" class="gimp-label">Режим:</label>
+                            <select id="layer-blend-mode-global" class="gimp-select" title="Режим наложения активного слоя">
+                                <option value="source-over">Нормальный</option>
+                                <option value="multiply">Умножение</option>
+                                <option value="screen">Экран</option>
+                                <option value="overlay">Перекрытие</option>
+                                <option value="darken">Затемнение</option>
+                                <option value="lighten">Осветление</option>
+                            </select>
+                        </div>
+                        <div class="gimp-control-row">
+                            <label for="layer-opacity-slider-global" class="gimp-label">Непрозрачность:</label>
+                            <input type="range" id="layer-opacity-slider-global" class="gimp-slider" min="0" max="100" value="100" title="Непрозрачность активного слоя (%)">
+                            <input type="number" id="layer-opacity-val-global" class="gimp-num-input" min="0" max="100" value="100" title="Точное значение непрозрачности (%)">
+                            <span class="gimp-unit">%</span>
+                        </div>
+                    </div>
+                    <div id="layersList" class="gimp-layers-list"></div>
+                    <div class="gimp-layers-footer">
+                        <button type="button" id="addLayerBtn" class="gimp-footer-btn" title="Создать новый слой">
+                            <i data-lucide="plus" style="width:16px;height:16px;"></i>
+                        </button>
+                        <button type="button" id="layerUpBtn" class="gimp-footer-btn" title="Поднять слой выше">
+                            <i data-lucide="chevron-up" style="width:16px;height:16px;"></i>
+                        </button>
+                        <button type="button" id="layerDownBtn" class="gimp-footer-btn" title="Опустить слой ниже">
+                            <i data-lucide="chevron-down" style="width:16px;height:16px;"></i>
+                        </button>
+                        <button type="button" id="duplicateLayerBtn" class="gimp-footer-btn" title="Создать копию слоя">
+                            <i data-lucide="copy" style="width:16px;height:16px;"></i>
+                        </button>
+                        <button type="button" id="mergeDownBtn" class="gimp-footer-btn" title="Объединить с предыдущим слоем">
+                            <i data-lucide="arrow-down-to-line" style="width:16px;height:16px;"></i>
+                        </button>
+                        <button type="button" id="mergeAllBtn" class="gimp-footer-btn" title="Объединить все слои в один">
+                            <i data-lucide="layers" style="width:16px;height:16px;"></i>
+                        </button>
+                        <!-- НОВАЯ КНОПКА: Очистить слой -->
+                        <button type="button" id="clearLayerBtn" class="gimp-footer-btn" title="Очистить слой (D)">
+                            <i data-lucide="broom" style="width:16px;height:16px;"></i>
+                        </button>
+                        <button type="button" id="removeLayerBtn" class="gimp-footer-btn gimp-delete-btn" title="Удалить слой">
+                            <i data-lucide="trash-2" style="width:16px;height:16px;"></i>
+                        </button>
+                    </div>
                 </div>
             </div>
         </aside>
     </div>
 
-    <div class="pages-bar" id="pagesBar">
-        <div class="page-thumb active" data-page="1">
-            <span>Стр 1</span>
-            <span class="page-num">1</span>
+    <footer class="statusbar" id="statusbar">
+        <div class="status-group">
+            <i data-lucide="paintbrush" class="status-ico"></i>
+            <span id="statusTool">Кисть</span>
         </div>
-        <button class="add-page" id="addPageBtn" title="Добавить страницу">+</button>
+        <div class="status-group">
+            <span class="status-swatch" id="statusColorSwatch"></span>
+            <span id="statusColor">#000000</span>
+        </div>
+        <div class="status-group">
+            <span id="statusThickness">2 px</span>
+        </div>
+        <div class="status-sep"></div>
+        <div class="status-group">
+            <span class="status-label">X:</span><span id="statusX">0</span>
+            <span class="status-label">Y:</span><span id="statusY">0</span>
+        </div>
+        <div class="status-sep"></div>
+        <div class="status-group">
+            <i data-lucide="frame" class="status-ico"></i>
+            <span id="statusCanvas">0x0</span>
+        </div>
+        <div class="status-group">
+            <i data-lucide="layout-grid" class="status-ico"></i>
+            <span id="statusPanels">0</span>
+        </div>
+        <div class="status-group">
+            <i data-lucide="layers" class="status-ico"></i>
+            <span id="statusLayers">1</span>
+        </div>
+        <div class="status-spacer"></div>
+        <div class="status-group status-zoom">
+            <button class="zoom-btn" id="zoomOutBtn" title="Уменьшить">-</button>
+            <span id="zoomLevelText">100%</span>
+            <button class="zoom-btn" id="zoomInBtn" title="Увеличить">+</button>
+            <button class="zoom-btn" id="zoomResetBtn" title="Сбросить зум">
+                <i data-lucide="rotate-ccw" style="width:14px;height:14px;"></i>
+            </button>
+        </div>
+        <div class="status-sep"></div>
+        <div class="status-group status-saved" id="statusSaved">
+            <i data-lucide="check" class="status-ico"></i>
+            <span id="statusSavedText">Автосохранение вкл</span>
+        </div>
+    </footer>
+
+    <div id="templateDropdown" style="display:none;">
+        <button class="tool-btn" id="template1Btn">
+            <svg class="tpl-preview" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="1"/></svg>
+            <span>1 кадр</span>
+        </button>
+        <button class="tool-btn" id="template2Btn">
+            <svg class="tpl-preview" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="4" width="9" height="16" rx="1"/><rect x="13" y="4" width="9" height="16" rx="1"/></svg>
+            <span>2 кадра</span>
+        </button>
+        <button class="tool-btn" id="template4Btn">
+            <svg class="tpl-preview" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="9" height="9" rx="1"/><rect x="13" y="2" width="9" height="9" rx="1"/><rect x="2" y="13" width="9" height="9" rx="1"/><rect x="13" y="13" width="9" height="9" rx="1"/></svg>
+            <span>4 кадра</span>
+        </button>
+        <button class="tool-btn" id="template9Btn">
+            <svg class="tpl-preview" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="2" y="2" width="6" height="6" rx="0.5"/><rect x="9" y="2" width="6" height="6" rx="0.5"/><rect x="16" y="2" width="6" height="6" rx="0.5"/><rect x="2" y="9" width="6" height="6" rx="0.5"/><rect x="9" y="9" width="6" height="6" rx="0.5"/><rect x="16" y="9" width="6" height="6" rx="0.5"/><rect x="2" y="16" width="6" height="6" rx="0.5"/><rect x="9" y="16" width="6" height="6" rx="0.5"/><rect x="16" y="16" width="6" height="6" rx="0.5"/></svg>
+            <span>9 кадров</span>
+        </button>
     </div>
 
+        <!-- Оверлей для ввода текста -->
+    <textarea id="text-input-overlay" class="text-input-overlay" style="display:none;"></textarea>
 
-<!-- DROPDOWN ШАБЛОНОВ С ПРЕВЬЮ-СХЕМАМИ -->
-<div id="templateDropdown" style="display:none;">
-    <button class="tool-btn" id="template1Btn">
-        <svg class="tpl-preview" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <rect x="3" y="3" width="18" height="18" rx="1"/>
-        </svg>
-        <span>1 кадр</span>
-    </button>
-    <button class="tool-btn" id="template2Btn">
-        <svg class="tpl-preview" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <rect x="2" y="4" width="9" height="16" rx="1"/>
-            <rect x="13" y="4" width="9" height="16" rx="1"/>
-        </svg>
-        <span>2 кадра</span>
-    </button>
-    <button class="tool-btn" id="template4Btn">
-        <svg class="tpl-preview" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <rect x="2" y="2" width="9" height="9" rx="1"/>
-            <rect x="13" y="2" width="9" height="9" rx="1"/>
-            <rect x="2" y="13" width="9" height="9" rx="1"/>
-            <rect x="13" y="13" width="9" height="9" rx="1"/>
-        </svg>
-        <span>4 кадра</span>
-    </button>
-    <button class="tool-btn" id="template9Btn">
-        <svg class="tpl-preview" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
-            <rect x="2" y="2" width="6" height="6" rx="0.5"/>
-            <rect x="9" y="2" width="6" height="6" rx="0.5"/>
-            <rect x="16" y="2" width="6" height="6" rx="0.5"/>
-            <rect x="2" y="9" width="6" height="6" rx="0.5"/>
-            <rect x="9" y="9" width="6" height="6" rx="0.5"/>
-            <rect x="16" y="9" width="6" height="6" rx="0.5"/>
-            <rect x="2" y="16" width="6" height="6" rx="0.5"/>
-            <rect x="9" y="16" width="6" height="6" rx="0.5"/>
-            <rect x="16" y="16" width="6" height="6" rx="0.5"/>
-        </svg>
-        <span>9 кадров</span>
-    </button>
-</div>
-
-
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
     <script src="https://unpkg.com/konva@9/konva.min.js"></script>
-    <script src="js/editor.js"></script>
+    <script type="module" src="js/app.js?v=7"></script>
 </body>
 </html>
