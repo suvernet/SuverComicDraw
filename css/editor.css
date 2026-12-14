@@ -474,29 +474,45 @@ body {
     z-index: 999999 !important;
     background: var(--bg-panel);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 10px;
     padding: 8px;
-    min-width: 160px;
+    min-width: 180px;
     box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
 }
 
 #templateDropdown .tool-btn {
     width: 100% !important;
-    height: 36px !important;
+    height: 44px !important;
+    display: flex !important;
     flex-direction: row !important;
+    align-items: center !important;
     justify-content: flex-start !important;
+    gap: 10px !important;
     padding: 0 12px !important;
-    margin-bottom: 4px !important;
+    margin: 0 !important;
     font-size: 0.85rem !important;
     border-radius: 6px !important;
 }
 
-#templateDropdown .tool-btn:last-child {
-    margin-bottom: 0 !important;
+#templateDropdown .tool-btn .tpl-preview {
+    flex-shrink: 0;
+    color: var(--muted);
+    transition: color 0.2s;
+}
+
+#templateDropdown .tool-btn span {
+    font-size: 0.85rem;
 }
 
 #templateDropdown .tool-btn:hover {
     background: rgba(254, 202, 87, 0.15) !important;
     color: var(--amber) !important;
     border-color: var(--amber) !important;
+}
+
+#templateDropdown .tool-btn:hover .tpl-preview {
+    color: var(--amber) !important;
 }
