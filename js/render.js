@@ -1,7 +1,7 @@
 /*
  * Файл: js/render.js
- * Назначение: Отрисовка панелей, линий, текста, слоёв (GIMP-стиль), ручек ресайза.
- * v3.3.2 — рендер текста с Anime Ace.
+ * Назначение: Отрисовка панелей, линий, текста (с bold/italic), слоёв (GIMP-стиль).
+ * v3.4 — фикс двойного клика, курсор-указатель на тексте.
  */
 import { state, konva } from './state.js';
 import { getCanvasCoords } from './utils.js';
@@ -74,12 +74,19 @@ function renderOverviewMode() {
 
         if (layer.texts && layer.texts.length > 0) {
             layer.texts.forEach(function (txt) {
+                // Собираем стиль шрифта
+                let fontStyle = '';
+                if (txt.bold) fontStyle += 'bold ';
+                if (txt.italic) fontStyle += 'italic';
+                fontStyle = fontStyle.trim() || 'normal';
+
                 const konvaText = new Konva.Text({
                     x: txt.x,
                     y: txt.y,
                     text: txt.content,
                     fontSize: txt.fontSize || 24,
-                    fontFamily: 'Anime Ace, Comic Neue, cursive',
+                    fontFamily: txt.fontFamily || 'Anime Ace',
+                    fontStyle: fontStyle,
                     fill: txt.color || '#000000',
                     draggable: true,
                     name: 'text-object',
@@ -87,11 +94,23 @@ function renderOverviewMode() {
                 konvaText.setAttr('textId', txt.id);
                 konvaText.setAttr('layerId', layer.id);
 
-                konvaText.on('dblclick dbltap', function (e) {
-                    e.cancelBubble = true;
-                    if (window.openTextEditAt) window.openTextEditAt(txt);
+                // Курсор-указатель при наведении
+                konvaText.on('mouseenter', function () {
+                    konva.stage.container().style.cursor = 'pointer';
+                });
+                konvaText.on('mouseleave', function () {
+                    konva.stage.container().style.cursor = state.currentTool === 'panel' ? 'crosshair' : 'default';
                 });
 
+                // Двойной клик для редактирования (ИСПРАВЛЕНО)
+                konvaText.on('dblclick dbltap', function (e) {
+                    e.cancelBubble = true;
+                    if (window.openTextModal) {
+                        window.openTextModal(txt.x, txt.y, txt);
+                    }
+                });
+
+                // Перетаскивание
                 konvaText.on('dragend', function () {
                     txt.x = konvaText.x();
                     txt.y = konvaText.y();
@@ -148,26 +167,35 @@ function renderEditingMode() {
         });
         if (layer.texts) {
             layer.texts.forEach(function (txt) {
+                let fontStyle = '';
+                if (txt.bold) fontStyle += 'bold ';
+                if (txt.italic) fontStyle += 'italic';
+                fontStyle = fontStyle.trim() || 'normal';
+
                 const konvaText = new Konva.Text({
                     x: txt.x - p.x,
                     y: txt.y - p.y,
                     text: txt.content,
                     fontSize: txt.fontSize || 24,
-                    fontFamily: 'Anime Ace, Comic Neue, cursive',
+                    fontFamily: txt.fontFamily || 'Anime Ace',
+                    fontStyle: fontStyle,
                     fill: txt.color || '#000000',
                     draggable: true,
                     name: 'text-object',
                 });
                 konvaText.setAttr('textId', txt.id);
+
                 konvaText.on('dblclick dbltap', function (e) {
                     e.cancelBubble = true;
-                    if (window.openTextEditAt) window.openTextEditAt(txt);
+                    if (window.openTextModal) window.openTextModal(txt.x, txt.y, txt);
                 });
+
                 konvaText.on('dragend', function () {
                     txt.x = konvaText.x() + p.x;
                     txt.y = konvaText.y() + p.y;
                     document.dispatchEvent(new CustomEvent('saveHistory'));
                 });
+
                 layerGroup.add(konvaText);
             });
         }

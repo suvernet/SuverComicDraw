@@ -246,9 +246,14 @@ function initDrawing() {
     konva.stage.on('mousedown touchstart', function (e) {
         if (state.currentTool !== 'brush' && state.currentTool !== 'eraser') return;
         if (e.evt.button === 1) return;
-        const activeLayer = state.layers.find(l => l.id === state.activeLayerId);
+                const activeLayer = state.layers.find(l => l.id === state.activeLayerId);
         if (activeLayer && activeLayer.locked) {
             showToast('Слой "' + activeLayer.name + '" заблокирован');
+            return;
+        }
+        // Защита: нельзя рисовать на текстовом слое
+        if (activeLayer && activeLayer.type === 'text') {
+            showToast('Нельзя рисовать на текстовом слое');
             return;
         }
         const pos = getCanvasCoords();
@@ -389,9 +394,12 @@ function initToolbar() {
             // Автопереключение на слой "Текст" при выборе инструмента Текст
             if (state.currentTool === 'text') {
                 const textLayer = state.layers.find(l => l.type === 'text');
-                if (textLayer) {
-                    state.activeLayerId = textLayer.id;
-                }
+                if (textLayer) state.activeLayerId = textLayer.id;
+            }
+            // Автопереключение на слой "Рисунок" при выборе Кисти/Ластика
+            if (state.currentTool === 'brush' || state.currentTool === 'eraser') {
+                const drawLayer = state.layers.find(l => l.type === 'drawing');
+                if (drawLayer) state.activeLayerId = drawLayer.id;
             }
 
             updateProperties();
