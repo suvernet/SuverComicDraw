@@ -1,7 +1,7 @@
 /*
  * Файл: js/app.js
- * Назначение: Точка входа редактора Suver Pro v3.3.2.
- * Меню: Файл/Правка/Вид/Справка. Зум в футере. GIMP-слои. Текст с Anime Ace.
+ * Назначение: Точка входа редактора Suver Pro v3.3.3.
+ * Фиксы: зум колесом без Ctrl, точный размер холста без скроллов.
  */
 import { state, konva, STORAGE_KEY, STORAGE_VERSION } from './state.js';
 import { getCanvasCoords, findPanelAt, makePanelState, makeLineState, hexToHsl } from './utils.js';
@@ -39,15 +39,25 @@ function initKonva() {
     konva.backgroundLayer.draw();
 }
 
+// === РАЗМЕР ХОЛСТА (ФИКС: точный расчёт по контейнеру, без скроллов) ===
 function updateCanvasSize() {
-    state.CANVAS_W = Math.max(800, window.innerWidth - 350);
-    state.CANVAS_H = Math.max(600, window.innerHeight - 90);
+    const area = document.querySelector('.canvas-area');
+    if (area) {
+        // Padding .canvas-area = 10px с каждой стороны → вычитаем 20
+        state.CANVAS_W = Math.max(800, area.clientWidth - 20);
+        state.CANVAS_H = Math.max(600, area.clientHeight - 20);
+    } else {
+        // Фолбэк если контейнер не найден
+        state.CANVAS_W = Math.max(800, window.innerWidth - 362);
+        state.CANVAS_H = Math.max(600, window.innerHeight - 108);
+    }
     konva.stage.width(state.CANVAS_W);
     konva.stage.height(state.CANVAS_H);
     konva.bgRect.width(state.CANVAS_W);
     konva.bgRect.height(state.CANVAS_H);
     konva.stage.batchDraw();
     updateCanvasInfo();
+    console.log('Canvas size:', state.CANVAS_W + 'x' + state.CANVAS_H);
 }
 
 // === LOCALSTORAGE ===
@@ -322,17 +332,21 @@ function initPanels() {
     });
 }
 
-// === ЗУМ/ПАНОРАМИРОВАНИЕ ===
+// === ЗУМ/ПАНОРАМИРОВАНИЕ (ФИКС: зум колесом БЕЗ Ctrl) ===
 function initZoom() {
     konva.stage.on('wheel', function (e) {
-        if (!e.evt.ctrlKey) return; e.evt.preventDefault();
-        const oldScale = konva.stage.scaleX(); const pointer = konva.stage.getPointerPosition();
+        // УБРАНО: if (!e.evt.ctrlKey) return;
+        // Теперь зум работает на обычное колесо мыши
+        e.evt.preventDefault();
+        const oldScale = konva.stage.scaleX();
+        const pointer = konva.stage.getPointerPosition();
         const mpt = { x: (pointer.x - konva.stage.x()) / oldScale, y: (pointer.y - konva.stage.y()) / oldScale };
         const delta = e.evt.deltaY > 0 ? -0.1 : 0.1;
         const newScale = Math.max(0.1, Math.min(oldScale + delta, 5));
         konva.stage.scale({ x: newScale, y: newScale });
         konva.stage.position({ x: pointer.x - mpt.x * newScale, y: pointer.y - mpt.y * newScale });
-        konva.stage.batchDraw(); state.currentZoom = newScale;
+        konva.stage.batchDraw();
+        state.currentZoom = newScale;
         updateZoomUI();
     });
     konva.stage.on('mousedown', function (e) {
@@ -489,8 +503,8 @@ function initLayerButtons() {
 // === ТЕКСТ ===
 function initTextTool() {
     const textInput = document.getElementById('text-input-overlay');
-    if (!textInput) { console.error('❌ textarea#text-input-overlay не найден!'); return; }
-    console.log('🐧 initTextTool запущен');
+    if (!textInput) { console.error('textarea#text-input-overlay не найден!'); return; }
+    console.log('initTextTool запущен');
 
     let editingTextId = null;
 
@@ -797,17 +811,17 @@ function boot() {
         // Ждём загрузки шрифта Anime Ace и перерисовываем
         if (document.fonts && document.fonts.load) {
             document.fonts.load('24px "Anime Ace"').then(function () {
-                console.log('🐧 Шрифт Anime Ace загружен, перерисовываем');
+                console.log('Шрифт Anime Ace загружен, перерисовываем');
                 renderAll();
             }).catch(function (err) {
-                console.warn('⚠️ Anime Ace не загрузился:', err);
+                console.warn('Anime Ace не загрузился:', err);
             });
         }
 
         setTimeout(refreshIcons, 100);
         setTimeout(refreshIcons, 500);
 
-        console.log('Suver Pro Editor v3.3.2 (gimp-layers + text-anime-ace) loaded');
+        console.log('Suver Pro Editor v3.3.3 (zoom-wheel + no-scroll) loaded');
     } catch (err) {
         console.error('Критическая ошибка при запуске:', err);
     }
