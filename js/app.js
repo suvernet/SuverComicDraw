@@ -648,18 +648,45 @@ function initTextModal() {
     window.openTextModal = openModal;
 }
 
-// === ТЕКСТОВЫЙ ИНСТРУМЕНТ (ОБНОВЛЁН) ===
+// === ТЕКСТОВЫЙ ИНСТРУМЕНТ (АВТО-СОЗДАНИЕ СЛОЯ) ===
 function initTextTool() {
     konva.stage.on('click', function (e) {
         if (state.currentTool !== 'text') return;
         if (e.target.name() === 'text-object') return;
 
         const pos = getCanvasCoords();
-        const activeLayer = state.layers.find(l => l.id === state.activeLayerId);
-        if (!activeLayer) { showToast('Нет активного слоя'); return; }
-        if (activeLayer.type !== 'text') { showToast('Переключитесь на слой "Текст"'); return; }
-        if (activeLayer.locked) { showToast('Слой заблокирован'); return; }
 
+        // 1. Ищем слой "Текст"
+        let textLayer = state.layers.find(l => l.type === 'text');
+
+        // 2. Если его нет — создаём на лету!
+        if (!textLayer) {
+            textLayer = {
+                id: state.nextLayerId,
+                name: 'Текст',
+                type: 'text',
+                visible: true,
+                opacity: 100,
+                blendMode: 'source-over',
+                locked: false,
+                lines: [],
+                texts: []
+            };
+            state.layers.push(textLayer);
+            state.nextLayerId++;
+            state.nextLayerNum++;
+            state.activeLayerId = textLayer.id;
+            showToast('Слой "Текст" создан автоматически');
+            renderLayersUI(); // Обновляем правую панель
+        } else {
+            // Если есть — просто переключаемся на него
+            state.activeLayerId = textLayer.id;
+            renderLayersUI();
+        }
+
+        if (textLayer.locked) { showToast('Слой заблокирован'); return; }
+
+        // 3. Открываем модалку
         window.openTextModal(pos.x, pos.y, null);
     });
 
