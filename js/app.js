@@ -918,7 +918,6 @@ function boot() {
 
         if (document.fonts && document.fonts.load) {
             document.fonts.load('24px "Anime Ace"').then(function () {
-                console.log('Шрифт Anime Ace загружен, перерисовываем');
                 renderAll();
             }).catch(function (err) {
                 console.warn('Anime Ace не загрузился:', err);
