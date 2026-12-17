@@ -1,31 +1,32 @@
-// Динамические размеры холста — заполняют весь экран
-let CANVAS_W = window.innerWidth - 350; // минус ширина панелей (72px + 240px + отступы)
-let CANVAS_H = window.innerHeight - 120; // минус высота topbar и pages-bar
-
-function updateCanvasSize() {
-    CANVAS_W = window.innerWidth - 350;
-    CANVAS_H = window.innerHeight - 120;
-    
-    // Минимальные размеры, чтобы холст не схлопнулся
-    CANVAS_W = Math.max(800, CANVAS_W);
-    CANVAS_H = Math.max(600, CANVAS_H);
-    
-    stage.width(CANVAS_W);
-    stage.height(CANVAS_H);
-    bgRect.width(CANVAS_W);
-    bgRect.height(CANVAS_H);
-    stage.batchDraw();
-    
-    console.log(`🐧 Холст: ${CANVAS_W}x${CANVAS_H}`);
-}
-
-// Следим за изменением размера окна
-window.addEventListener('resize', updateCanvasSize);
+/*
+ * Файл: editor.js
+ * Назначение: Вся логика веб-редактора комиксов Suver Pro.
+ * Версия: 2.4 — адаптивный холст, ручки ресайза панелей, экспорт .suver
+ */
 
 const MAX_HISTORY = 50;
 const STORAGE_KEY = 'suverpro_project';
 const STORAGE_VERSION = 1;
 
+// === ДИНАМИЧЕСКИЕ РАЗМЕРЫ ХОЛСТА ===
+let CANVAS_W = window.innerWidth - 350;
+let CANVAS_H = window.innerHeight - 120;
+
+function updateCanvasSize() {
+    CANVAS_W = window.innerWidth - 350;
+    CANVAS_H = window.innerHeight - 120;
+    CANVAS_W = Math.max(800, CANVAS_W);
+    CANVAS_H = Math.max(600, CANVAS_H);
+    stage.width(CANVAS_W);
+    stage.height(CANVAS_H);
+    bgRect.width(CANVAS_W);
+    bgRect.height(CANVAS_H);
+    stage.batchDraw();
+    console.log(`🐧 Холст: ${CANVAS_W}x${CANVAS_H}`);
+}
+window.addEventListener('resize', updateCanvasSize);
+
+// === СОСТОЯНИЕ ===
 let currentTool = 'brush';
 let currentColor = '#000000';
 let currentThickness = 2;
@@ -41,7 +42,6 @@ let panelStates = [];
 let selectedPanelIndex = -1;
 let editingPanelIndex = -1;
 
-// DOM-элементы (объявляем заранее, чтобы не было TDZ)
 let thicknessInput = null;
 let thicknessVal = null;
 
@@ -49,12 +49,13 @@ let layers = [{
     id: 1,
     name: 'Слой 1',
     visible: true,
-    lines: [] // все линии в глобальных координатах
+    lines: []
 }];
 let activeLayerId = 1;
 let nextLayerId = 2;
 let nextLayerNum = 2;
 
+// === STAGE И СЛОИ ===
 const stage = new Konva.Stage({
     container: 'canvas-container',
     width: CANVAS_W,
@@ -64,10 +65,12 @@ const stage = new Konva.Stage({
 const backgroundLayer = new Konva.Layer();
 const panelLayer = new Konva.Layer();
 const drawingLayer = new Konva.Layer();
+const uiLayer = new Konva.Layer(); // ← СЛОЙ ДЛЯ РУЧЕК
 
 stage.add(backgroundLayer);
 stage.add(panelLayer);
 stage.add(drawingLayer);
+stage.add(uiLayer);
 
 const bgRect = new Konva.Rect({
     width: CANVAS_W,
@@ -125,27 +128,20 @@ function loadFromLocalStorage() {
     try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return false;
-        
         const data = JSON.parse(raw);
         if (!data || data.version !== STORAGE_VERSION) return false;
         
-        // Восстанавливаем данные
         panelStates = data.panels || [];
         layers = data.layers || [{ id: 1, name: 'Слой 1', visible: true, lines: [] }];
         activeLayerId = data.activeLayerId || 1;
         nextLayerId = Math.max.apply(null, layers.map(function (l) { return l.id; })) + 1;
         nextLayerNum = layers.length + 1;
         
-        // Восстанавливаем настройки
-        if (data.projectName) {
-            document.getElementById('projectName').value = data.projectName;
-        }
+        if (data.projectName) document.getElementById('projectName').value = data.projectName;
         if (data.currentColor) {
             currentColor = data.currentColor;
             const hsl = hexToHsl(data.currentColor);
-            currentHue = hsl.h;
-            currentSat = hsl.s;
-            currentLight = hsl.l;
+            currentHue = hsl.h; currentSat = hsl.s; currentLight = hsl.l;
             updateColorFromHSL();
         }
         if (data.currentThickness) {
@@ -156,10 +152,7 @@ function loadFromLocalStorage() {
         if (data.brushThickness !== undefined) brushThickness = data.brushThickness;
         if (data.eraserThickness !== undefined) eraserThickness = data.eraserThickness;
         if (data.panelThickness !== undefined) panelThickness = data.panelThickness;
-        if (data.recentColors) {
-            recentColors = data.recentColors;
-            renderRecentColors();
-        }
+        if (data.recentColors) { recentColors = data.recentColors; renderRecentColors(); }
         
         return true;
     } catch (e) {
@@ -173,7 +166,7 @@ function clearLocalStorage() {
     showToast('Проект сброшен');
 }
 
-// === КООРДИНАТЫ С УЧЁТОМ ЗУМА ===
+// === КООРДИНАТЫ ===
 function getCanvasCoords() {
     const pos = stage.getPointerPosition();
     if (!pos) return { x: 0, y: 0 };
@@ -199,13 +192,13 @@ function findPanelAt(x, y) {
 function renderAll() {
     panelLayer.destroyChildren();
     drawingLayer.destroyChildren();
-
+    
     if (editingPanelIndex >= 0) {
         renderEditingMode();
     } else {
         renderOverviewMode();
     }
-
+    
     panelLayer.draw();
     drawingLayer.draw();
     renderLayersUI();
@@ -213,7 +206,6 @@ function renderAll() {
 }
 
 function renderOverviewMode() {
-    // Рисуем панели
     panelStates.forEach(function (state, pIdx) {
         const group = new Konva.Group({ x: state.x, y: state.y });
         const fillRect = new Konva.Rect({ width: state.w, height: state.h, fill: '#ffffff' });
@@ -226,14 +218,11 @@ function renderOverviewMode() {
         group.add(borderRect);
         panelLayer.add(group);
     });
-
-    // Рисуем линии по слоям
+    
     layers.forEach(function (layer) {
         if (!layer.visible) return;
-        
         layer.lines.forEach(function (ln) {
             if (ln.panelIndex !== null && ln.panelIndex >= 0 && ln.panelIndex < panelStates.length) {
-                // Линия внутри панели — рисуем с clip
                 const panel = panelStates[ln.panelIndex];
                 const lineGroup = new Konva.Group({
                     clipFunc: function (ctx) {
@@ -242,74 +231,55 @@ function renderOverviewMode() {
                     },
                 });
                 lineGroup.add(new Konva.Line({
-                    points: ln.points,
-                    stroke: ln.stroke,
-                    strokeWidth: ln.strokeWidth,
-                    lineCap: 'round',
-                    lineJoin: 'round',
+                    points: ln.points, stroke: ln.stroke, strokeWidth: ln.strokeWidth,
+                    lineCap: 'round', lineJoin: 'round',
                 }));
                 drawingLayer.add(lineGroup);
             } else {
-                // Свободная линия
                 drawingLayer.add(new Konva.Line({
-                    points: ln.points,
-                    stroke: ln.stroke,
-                    strokeWidth: ln.strokeWidth,
-                    lineCap: 'round',
-                    lineJoin: 'round',
+                    points: ln.points, stroke: ln.stroke, strokeWidth: ln.strokeWidth,
+                    lineCap: 'round', lineJoin: 'round',
                 }));
             }
         });
     });
+    
+    // Рисуем ручки для выделенной панели
+    renderPanelHandles();
 }
 
 function renderEditingMode() {
     const p = panelStates[editingPanelIndex];
     if (!p) { editingPanelIndex = -1; renderAll(); return; }
-
+    
     const padding = 60;
     const scale = Math.min((CANVAS_W - padding * 2) / p.w, (CANVAS_H - padding * 2) / p.h);
     const offsetX = (CANVAS_W - p.w * scale) / 2;
     const offsetY = (CANVAS_H - p.h * scale) / 2;
-
-    const group = new Konva.Group({
-        x: offsetX, y: offsetY,
-        scaleX: scale, scaleY: scale,
-    });
-    const fillRect = new Konva.Rect({ width: p.w, height: p.h, fill: '#ffffff' });
-    const borderRect = new Konva.Rect({
-        width: p.w, height: p.h,
-        stroke: p.color, strokeWidth: 4 / scale,
-        fill: 'transparent',
-    });
-    group.add(fillRect);
-    group.add(borderRect);
+    
+    const group = new Konva.Group({ x: offsetX, y: offsetY, scaleX: scale, scaleY: scale });
+    group.add(new Konva.Rect({ width: p.w, height: p.h, fill: '#ffffff' }));
+    group.add(new Konva.Rect({
+        width: p.w, height: p.h, stroke: p.color, strokeWidth: 4 / scale, fill: 'transparent',
+    }));
     panelLayer.add(group);
-
+    
     layers.forEach(function (layer) {
         if (!layer.visible) return;
         const lineGroup = new Konva.Group({
-            x: offsetX, y: offsetY,
-            scaleX: scale, scaleY: scale,
-            clipFunc: function (ctx) {
-                ctx.beginPath();
-                ctx.rect(0, 0, p.w, p.h);
-            },
+            x: offsetX, y: offsetY, scaleX: scale, scaleY: scale,
+            clipFunc: function (ctx) { ctx.beginPath(); ctx.rect(0, 0, p.w, p.h); },
         });
         layer.lines.forEach(function (ln) {
             if (ln.panelIndex === editingPanelIndex) {
-                // Конвертируем глобальные координаты в локальные для режима редактирования
                 const localPoints = [];
                 for (let i = 0; i < ln.points.length; i += 2) {
                     localPoints.push(ln.points[i] - p.x);
                     localPoints.push(ln.points[i + 1] - p.y);
                 }
                 lineGroup.add(new Konva.Line({
-                    points: localPoints,
-                    stroke: ln.stroke,
-                    strokeWidth: ln.strokeWidth,
-                    lineCap: 'round',
-                    lineJoin: 'round',
+                    points: localPoints, stroke: ln.stroke, strokeWidth: ln.strokeWidth,
+                    lineCap: 'round', lineJoin: 'round',
                 }));
             }
         });
@@ -320,6 +290,72 @@ function renderEditingMode() {
 function updateBackButton() {
     document.getElementById('backToOverviewBtn').style.display =
         editingPanelIndex >= 0 ? 'flex' : 'none';
+}
+
+// === РУЧКИ РЕСАЙЗА ПАНЕЛЕЙ ===
+let isResizingPanel = false, resizePanelIndex = -1;
+let resizeStartX = 0, resizeStartY = 0, resizeStartW = 0, resizeStartH = 0;
+let resizeStartPX = 0, resizeStartPY = 0;
+let resizeHandleCorner = null; // 'tl', 'tr', 'bl', 'br'
+
+function renderPanelHandles() {
+    uiLayer.destroyChildren();
+    if (selectedPanelIndex < 0 || selectedPanelIndex >= panelStates.length) return;
+    
+    const p = panelStates[selectedPanelIndex];
+    const handleSize = 14;
+    const offset = handleSize / 2;
+    
+    const selectionRect = new Konva.Rect({
+        x: p.x, y: p.y, width: p.w, height: p.h,
+        stroke: '#feca57', strokeWidth: 2, dash: [6, 4],
+        fill: 'transparent', listening: false,
+    });
+    uiLayer.add(selectionRect);
+    
+    const corners = [
+        { id: 'tl', x: p.x - offset, y: p.y - offset, cursor: 'nwse-resize' },
+        { id: 'tr', x: p.x + p.w - offset, y: p.y - offset, cursor: 'nesw-resize' },
+        { id: 'bl', x: p.x - offset, y: p.y + p.h - offset, cursor: 'nesw-resize' },
+        { id: 'br', x: p.x + p.w - offset, y: p.y + p.h - offset, cursor: 'nwse-resize' },
+    ];
+    
+    corners.forEach(function(corner) {
+        const hitArea = new Konva.Rect({
+            x: corner.x - 5, y: corner.y - 5,
+            width: handleSize + 10, height: handleSize + 10,
+            fill: 'transparent', cursor: corner.cursor,
+        });
+        const handle = new Konva.Rect({
+            x: corner.x, y: corner.y,
+            width: handleSize, height: handleSize,
+            fill: '#feca57', stroke: '#0a0d18', strokeWidth: 1.5,
+            cornerRadius: 2, listening: false,
+        });
+        const group = new Konva.Group();
+        group.add(hitArea);
+        group.add(handle);
+        
+        hitArea.on('mousedown touchstart', function(e) {
+            e.cancelBubble = true;
+            e.evt.preventDefault();
+            const pos = getCanvasCoords();
+            isResizingPanel = true;
+            resizePanelIndex = selectedPanelIndex;
+            resizeStartX = pos.x;
+            resizeStartY = pos.y;
+            resizeStartW = p.w;
+            resizeStartH = p.h;
+            resizeStartPX = p.x;
+            resizeStartPY = p.y;
+            resizeHandleCorner = corner.id;
+            stage.container().style.cursor = corner.cursor;
+        });
+        
+        uiLayer.add(group);
+    });
+    
+    uiLayer.batchDraw();
 }
 
 // === РИСОВАНИЕ ===
@@ -334,12 +370,9 @@ stage.on('mousedown touchstart', function (e) {
     activePanel = panel;
     
     const stroke = currentTool === 'eraser' ? '#ffffff' : currentColor;
-    
     currentLine = new Konva.Line({
-        stroke: stroke,
-        strokeWidth: currentThickness,
-        lineCap: 'round',
-        lineJoin: 'round',
+        stroke: stroke, strokeWidth: currentThickness,
+        lineCap: 'round', lineJoin: 'round',
         points: [pos.x, pos.y],
     });
     drawingLayer.add(currentLine);
@@ -348,7 +381,6 @@ stage.on('mousedown touchstart', function (e) {
 
 stage.on('mousemove touchmove', function (e) {
     if (!isDrawing || !currentLine) return;
-    
     const pos = getCanvasCoords();
     currentLine.points(currentLine.points().concat([pos.x, pos.y]));
     drawingLayer.batchDraw();
@@ -357,41 +389,34 @@ stage.on('mousemove touchmove', function (e) {
 stage.on('mouseup touchend', function (e) {
     if (!isDrawing || !currentLine) return;
     const pos = getCanvasCoords();
-    
     isDrawing = false;
     
     const lineState = makeLineState(
-        currentLine.points(),
-        currentLine.stroke(),
-        currentLine.strokeWidth(),
+        currentLine.points(), currentLine.stroke(), currentLine.strokeWidth(),
         activePanel ? activePanel.index : null
     );
-    
     const layer = layers.find(function (l) { return l.id === activeLayerId; });
     if (layer) layer.lines.push(lineState);
     
     currentLine.destroy();
     currentLine = null;
     activePanel = null;
-    
     saveHistory();
     renderAll();
 });
 
-// === ПАНЕЛИ ===
+// === ПАНЕЛИ (создание, перетаскивание, ресайз) ===
 let isDraggingPanel = false, dragPanelIndex = -1, dragOffsetX = 0, dragOffsetY = 0;
-let isResizingPanel = false, resizePanelIndex = -1;
-let resizeStartX = 0, resizeStartY = 0, resizeStartW = 0, resizeStartH = 0;
 let isCreatingPanel = false, createStart = null, createPreview = null;
 
 stage.on('mousedown touchstart', function (e) {
     if (editingPanelIndex >= 0) return;
     if (currentTool !== 'panel') return;
-    if (e.evt.button === 1) return; // Игнорируем среднюю кнопку
-
+    if (e.evt.button === 1) return;
+    
     const pos = getCanvasCoords();
     const panel = findPanelAt(pos.x, pos.y);
-
+    
     if (panel && selectedPanelIndex === panel.index) {
         const p = panelStates[selectedPanelIndex];
         if (Math.abs(pos.x - (p.x + p.w)) < 20 && Math.abs(pos.y - (p.y + p.h)) < 20) {
@@ -399,16 +424,19 @@ stage.on('mousedown touchstart', function (e) {
             resizePanelIndex = selectedPanelIndex;
             resizeStartX = pos.x; resizeStartY = pos.y;
             resizeStartW = p.w; resizeStartH = p.h;
+            resizeStartPX = p.x; resizeStartPY = p.y;
+            resizeHandleCorner = 'br';
             return;
         }
     }
-
+    
     if (panel) {
         isDraggingPanel = true;
         dragPanelIndex = panel.index;
         dragOffsetX = pos.x - panel.state.x;
         dragOffsetY = pos.y - panel.state.y;
         selectedPanelIndex = panel.index;
+        renderAll();
     } else {
         selectedPanelIndex = -1;
         isCreatingPanel = true;
@@ -419,14 +447,15 @@ stage.on('mousedown touchstart', function (e) {
             dash: [5, 5], fill: 'rgba(254, 202, 87, 0.1)',
         });
         panelLayer.add(createPreview);
+        renderAll();
     }
 });
 
 stage.on('mousemove touchmove', function (e) {
     if (editingPanelIndex >= 0) return;
     if (currentTool !== 'panel') return;
-    if (e.evt.button === 1) return; // Игнорируем среднюю кнопку
-
+    if (e.evt.button === 1) return;
+    
     if (isDraggingPanel && dragPanelIndex >= 0) {
         const pos = getCanvasCoords();
         panelStates[dragPanelIndex].x = pos.x - dragOffsetX;
@@ -434,17 +463,41 @@ stage.on('mousemove touchmove', function (e) {
         renderAll();
         return;
     }
-
+    
     if (isResizingPanel && resizePanelIndex >= 0) {
-        const pos = stage.getPointerPosition();
-        panelStates[resizePanelIndex].w = Math.max(50, resizeStartW + (pos.x - resizeStartX));
-        panelStates[resizePanelIndex].h = Math.max(50, resizeStartH + (pos.y - resizeStartY));
+        const pos = getCanvasCoords();
+        const p = panelStates[resizePanelIndex];
+        const dx = pos.x - resizeStartX;
+        const dy = pos.y - resizeStartY;
+        
+        let newX = resizeStartPX, newY = resizeStartPY;
+        let newW = resizeStartW, newH = resizeStartH;
+        
+        if (resizeHandleCorner === 'tl') {
+            newW = Math.max(50, resizeStartW - dx);
+            newH = Math.max(50, resizeStartH - dy);
+            newX = resizeStartPX + (resizeStartW - newW);
+            newY = resizeStartPY + (resizeStartH - newH);
+        } else if (resizeHandleCorner === 'tr') {
+            newW = Math.max(50, resizeStartW + dx);
+            newH = Math.max(50, resizeStartH - dy);
+            newY = resizeStartPY + (resizeStartH - newH);
+        } else if (resizeHandleCorner === 'bl') {
+            newW = Math.max(50, resizeStartW - dx);
+            newH = Math.max(50, resizeStartH + dy);
+            newX = resizeStartPX + (resizeStartW - newW);
+        } else if (resizeHandleCorner === 'br') {
+            newW = Math.max(50, resizeStartW + dx);
+            newH = Math.max(50, resizeStartH + dy);
+        }
+        
+        p.x = newX; p.y = newY; p.w = newW; p.h = newH;
         renderAll();
         return;
     }
-
+    
     if (isCreatingPanel && createPreview) {
-        const pos = stage.getPointerPosition();
+        const pos = getCanvasCoords();
         const w = pos.x - createStart.x, h = pos.y - createStart.y;
         createPreview.width(Math.abs(w));
         createPreview.height(Math.abs(h));
@@ -457,13 +510,22 @@ stage.on('mousemove touchmove', function (e) {
 stage.on('mouseup touchend', function (e) {
     if (editingPanelIndex >= 0) return;
     if (currentTool !== 'panel') return;
-    if (e.evt.button === 1) return; // Игнорируем среднюю кнопку
-
-    const pos = getCanvasCoords();
-
-    if (isDraggingPanel) { isDraggingPanel = false; dragPanelIndex = -1; saveHistory(); return; }
-    if (isResizingPanel) { isResizingPanel = false; resizePanelIndex = -1; saveHistory(); return; }
-
+    if (e.evt.button === 1) return;
+    
+    if (isDraggingPanel) {
+        isDraggingPanel = false;
+        dragPanelIndex = -1;
+        saveHistory();
+        return;
+    }
+    if (isResizingPanel) {
+        isResizingPanel = false;
+        resizePanelIndex = -1;
+        resizeHandleCorner = null;
+        stage.container().style.cursor = 'default';
+        saveHistory();
+        return;
+    }
     if (isCreatingPanel && createPreview) {
         isCreatingPanel = false;
         const x = createPreview.x(), y = createPreview.y();
@@ -487,35 +549,27 @@ let isPanning = false;
 let panStart = { x: 0, y: 0 };
 let stageStart = { x: 0, y: 0 };
 
-// Зум колёсиком (Ctrl + Wheel)
 stage.on('wheel', function (e) {
     if (!e.evt.ctrlKey) return;
     e.evt.preventDefault();
-    
     const oldScale = stage.scaleX();
     const pointer = stage.getPointerPosition();
     const mousePointTo = {
         x: (pointer.x - stage.x()) / oldScale,
         y: (pointer.y - stage.y()) / oldScale,
     };
-    
     const delta = e.evt.deltaY > 0 ? -0.1 : 0.1;
-    let newScale = oldScale + delta;
-    newScale = Math.max(0.1, Math.min(newScale, 5)); // Ограничение от 10% до 500%
-    
+    let newScale = Math.max(0.1, Math.min(oldScale + delta, 5));
     stage.scale({ x: newScale, y: newScale });
-    const newPos = {
+    stage.position({
         x: pointer.x - mousePointTo.x * newScale,
         y: pointer.y - mousePointTo.y * newScale,
-    };
-    stage.position(newPos);
+    });
     stage.batchDraw();
-    
     currentZoom = newScale;
     updateZoomUI();
 });
 
-// Панорамирование (Средняя кнопка мыши)
 stage.on('mousedown', function (e) {
     if (e.evt.button === 1) {
         isPanning = true;
@@ -528,11 +582,9 @@ stage.on('mousedown', function (e) {
 
 stage.on('mousemove', function (e) {
     if (!isPanning) return;
-    const dx = e.evt.clientX - panStart.x;
-    const dy = e.evt.clientY - panStart.y;
     stage.position({
-        x: stageStart.x + dx,
-        y: stageStart.y + dy,
+        x: stageStart.x + (e.evt.clientX - panStart.x),
+        y: stageStart.y + (e.evt.clientY - panStart.y),
     });
     stage.batchDraw();
 });
@@ -544,7 +596,6 @@ stage.on('mouseup', function (e) {
     }
 });
 
-// Кнопки зума
 function applyZoom(newScale) {
     newScale = Math.max(0.1, Math.min(newScale, 5));
     const center = { x: CANVAS_W / 2, y: CANVAS_H / 2 };
@@ -553,11 +604,10 @@ function applyZoom(newScale) {
         y: (center.y - stage.y()) / stage.scaleY(),
     };
     stage.scale({ x: newScale, y: newScale });
-    const newPos = {
+    stage.position({
         x: center.x - mousePointTo.x * newScale,
         y: center.y - mousePointTo.y * newScale,
-    };
-    stage.position(newPos);
+    });
     stage.batchDraw();
     currentZoom = newScale;
     updateZoomUI();
@@ -571,8 +621,7 @@ function updateZoomUI() {
 document.getElementById('zoomInBtn').addEventListener('click', function () { applyZoom(currentZoom + 0.2); });
 document.getElementById('zoomOutBtn').addEventListener('click', function () { applyZoom(currentZoom - 0.2); });
 document.getElementById('zoomResetBtn').addEventListener('click', function () { 
-    stage.position({ x: 0, y: 0 });
-    applyZoom(1); 
+    stage.position({ x: 0, y: 0 }); applyZoom(1); 
 });
 
 // === ИНСТРУМЕНТЫ ===
@@ -745,13 +794,10 @@ thicknessVal = document.getElementById('thicknessVal');
 thicknessInput.addEventListener('input', function (e) {
     currentThickness = parseInt(e.target.value, 10);
     thicknessVal.textContent = currentThickness;
-    
-    // Сохраняем толщину для текущего инструмента
     if (currentTool === 'brush') brushThickness = currentThickness;
     else if (currentTool === 'eraser') eraserThickness = currentThickness;
     else if (currentTool === 'panel') panelThickness = currentThickness;
 });
-
 
 // === СЛОИ ===
 function renderLayersUI() {
@@ -774,7 +820,7 @@ function renderLayersUI() {
                 renderLayersUI();
             }
         });
-
+        
         item.addEventListener('dblclick', function (ev) {
             ev.stopPropagation();
             const nameSpan = item.querySelector('.layer-name');
@@ -784,7 +830,6 @@ function renderLayersUI() {
             nameSpan.replaceWith(input);
             input.focus();
             input.select();
-            
             function finish() {
                 const newName = input.value.trim() || layer.name;
                 layer.name = newName;
@@ -792,83 +837,56 @@ function renderLayersUI() {
             }
             input.addEventListener('blur', finish);
             input.addEventListener('keydown', function (e) {
-                if (e.key === 'Enter') { input.blur(); }
+                if (e.key === 'Enter') input.blur();
                 if (e.key === 'Escape') { input.value = layer.name; input.blur(); }
             });
         });
-
         list.appendChild(item);
     }
 }
 
 document.getElementById('addLayerBtn').addEventListener('click', function () {
-    layers.push({
-        id: nextLayerId,
-        name: 'Слой ' + nextLayerNum,
-        visible: true,
-        lines: []
-    });
+    layers.push({ id: nextLayerId, name: 'Слой ' + nextLayerNum, visible: true, lines: [] });
     activeLayerId = nextLayerId;
-    nextLayerId++;
-    nextLayerNum++;
-    renderAll();
-    saveHistory();
-    showToast('Слой добавлен');
+    nextLayerId++; nextLayerNum++;
+    renderAll(); saveHistory(); showToast('Слой добавлен');
 });
 
 document.getElementById('duplicateLayerBtn').addEventListener('click', function () {
     const activeLayer = layers.find(function (l) { return l.id === activeLayerId; });
     if (!activeLayer) return;
-    
     const clonedLayer = {
-        id: nextLayerId,
-        name: activeLayer.name + ' (копия)',
-        visible: true,
+        id: nextLayerId, name: activeLayer.name + ' (копия)', visible: true,
         lines: JSON.parse(JSON.stringify(activeLayer.lines)),
     };
     nextLayerId++;
-    
     const idx = layers.findIndex(function (l) { return l.id === activeLayerId; });
     layers.splice(idx + 1, 0, clonedLayer);
     activeLayerId = clonedLayer.id;
-    
-    renderAll();
-    saveHistory();
-    showToast('Слой дублирован');
+    renderAll(); saveHistory(); showToast('Слой дублирован');
 });
 
 document.getElementById('mergeDownBtn').addEventListener('click', function () {
     const idx = layers.findIndex(function (l) { return l.id === activeLayerId; });
     if (idx <= 0) { showToast('Нет слоя ниже'); return; }
-    
     const activeLayer = layers[idx];
     const belowLayer = layers[idx - 1];
-    
     belowLayer.lines = belowLayer.lines.concat(activeLayer.lines);
     layers.splice(idx, 1);
     activeLayerId = belowLayer.id;
-    renderAll();
-    saveHistory();
-    showToast('Слои объединены');
+    renderAll(); saveHistory(); showToast('Слои объединены');
 });
 
 document.getElementById('mergeAllBtn').addEventListener('click', function () {
     if (layers.length <= 1) { showToast('Только один слой'); return; }
-    
     const firstLayer = layers[0];
     const allLines = [];
-    layers.forEach(function (layer) {
-        allLines.push.apply(allLines, layer.lines);
-    });
-    
+    layers.forEach(function (layer) { allLines.push.apply(allLines, layer.lines); });
     firstLayer.lines = allLines;
     firstLayer.name = 'Объединённый';
-    
     layers = [firstLayer];
     activeLayerId = firstLayer.id;
-    renderAll();
-    saveHistory();
-    showToast('Все слои объединены');
+    renderAll(); saveHistory(); showToast('Все слои объединены');
 });
 
 document.getElementById('layerUpBtn').addEventListener('click', function () {
@@ -891,21 +909,16 @@ document.getElementById('removeLayerBtn').addEventListener('click', function () 
     if (layers.length <= 1) { showToast('Нельзя удалить последний слой'); return; }
     layers = layers.filter(function (l) { return l.id !== activeLayerId; });
     activeLayerId = layers[layers.length - 1].id;
-    renderAll();
-    saveHistory();
-    showToast('Слой удалён');
+    renderAll(); saveHistory(); showToast('Слой удалён');
 });
 
 // === НАВИГАЦИЯ ===
 document.getElementById('backToOverviewBtn').addEventListener('click', function () {
-    editingPanelIndex = -1;
-    renderAll();
-    showToast('Раскадровка');
+    editingPanelIndex = -1; renderAll(); showToast('Раскадровка');
 });
 
 function openPanel(index) {
-    editingPanelIndex = index;
-    renderAll();
+    editingPanelIndex = index; renderAll();
     showToast('Редактирование панели ' + (index + 1));
 }
 
@@ -923,7 +936,7 @@ function saveHistory() {
     history.push(cloneState());
     if (history.length > MAX_HISTORY) { history.shift(); historyStep--; }
     updateUndoRedoButtons();
-    saveToLocalStorage(); // ← добавили автосохранение
+    saveToLocalStorage();
 }
 
 function restoreFromHistory() {
@@ -931,8 +944,7 @@ function restoreFromHistory() {
     panelStates = JSON.parse(JSON.stringify(state.panels));
     layers = JSON.parse(JSON.stringify(state.layers));
     activeLayerId = state.activeLayerId;
-    renderAll();
-    updateUndoRedoButtons();
+    renderAll(); updateUndoRedoButtons();
 }
 
 function undo() {
@@ -967,41 +979,29 @@ document.addEventListener('keydown', function (e) {
 
 document.getElementById('clearBtn').addEventListener('click', function () {
     if (confirm('Очистить весь холст?')) {
-        panelStates = [];
-        selectedPanelIndex = -1;
-        editingPanelIndex = -1;
+        panelStates = []; selectedPanelIndex = -1; editingPanelIndex = -1;
         layers.forEach(function (l) { l.lines = []; });
         renderAll(); saveHistory(); showToast('Холст очищен');
     }
 });
 
 document.getElementById('newProjectBtn').addEventListener('click', function () {
-    if (confirm('Создать новый проект? Текущий проект будет удалён.')) {
+    if (confirm('Создать новый проект? Текущий прогресс будет удалён.')) {
         clearLocalStorage();
-        panelStates = [];
-        selectedPanelIndex = -1;
-        editingPanelIndex = -1;
+        panelStates = []; selectedPanelIndex = -1; editingPanelIndex = -1;
         layers = [{ id: 1, name: 'Слой 1', visible: true, lines: [] }];
-        activeLayerId = 1;
-        nextLayerId = 2;
-        nextLayerNum = 2;
-        brushThickness = 4;
-        eraserThickness = 10;
-        panelThickness = 3;
+        activeLayerId = 1; nextLayerId = 2; nextLayerNum = 2;
+        brushThickness = 4; eraserThickness = 10; panelThickness = 3;
         currentThickness = brushThickness;
-        history = [];
-        historyStep = -1;
+        history = []; historyStep = -1;
         document.getElementById('projectName').value = 'Мой комикс';
-        saveHistory();
-        renderAll();
-        showToast('Новый проект создан');
+        saveHistory(); renderAll(); showToast('Новый проект создан');
     }
 });
 
 // === ШАБЛОНЫ ===
 function applyTemplate(coords) {
-    panelStates = [];
-    editingPanelIndex = -1;
+    panelStates = []; editingPanelIndex = -1;
     coords.forEach(function (c) {
         panelStates.push(makePanelState(c[0], c[1], c[2], c[3], currentColor));
     });
@@ -1011,16 +1011,19 @@ function applyTemplate(coords) {
 document.getElementById('template1Btn').addEventListener('click', function () {
     applyTemplate([[50, 50, CANVAS_W - 100, CANVAS_H - 100]]);
     showToast('Шаблон: одна панель');
+    document.getElementById('templateDropdown').style.display = 'none';
 });
 document.getElementById('template2Btn').addEventListener('click', function () {
     const w = (CANVAS_W - 150) / 2;
     applyTemplate([[50, 50, w, CANVAS_H - 100], [CANVAS_W / 2 + 50, 50, w, CANVAS_H - 100]]);
     showToast('Шаблон: две панели');
+    document.getElementById('templateDropdown').style.display = 'none';
 });
 document.getElementById('template4Btn').addEventListener('click', function () {
     const w = (CANVAS_W - 150) / 2, h = (CANVAS_H - 150) / 2;
     applyTemplate([[50, 50, w, h], [CANVAS_W/2+50, 50, w, h], [50, CANVAS_H/2+50, w, h], [CANVAS_W/2+50, CANVAS_H/2+50, w, h]]);
     showToast('Шаблон: сетка 2x2');
+    document.getElementById('templateDropdown').style.display = 'none';
 });
 document.getElementById('template9Btn').addEventListener('click', function () {
     const w = (CANVAS_W - 200) / 3, h = (CANVAS_H - 200) / 3;
@@ -1030,7 +1033,33 @@ document.getElementById('template9Btn').addEventListener('click', function () {
             coords.push([50 + c * (w + 25), 50 + r * (h + 25), w, h]);
     applyTemplate(coords);
     showToast('Шаблон: сетка 3x3');
+    document.getElementById('templateDropdown').style.display = 'none';
 });
+
+// === DROPDOWN ШАБЛОНОВ ===
+const templateBtn = document.getElementById('templateBtn');
+const templateDropdown = document.getElementById('templateDropdown');
+
+if (templateBtn && templateDropdown) {
+    templateBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (templateDropdown.style.display === 'none' || templateDropdown.style.display === '') {
+            const rect = templateBtn.getBoundingClientRect();
+            templateDropdown.style.position = 'fixed';
+            templateDropdown.style.left = (rect.right + 8) + 'px';
+            templateDropdown.style.top = rect.top + 'px';
+            templateDropdown.style.display = 'block';
+            templateDropdown.style.zIndex = '999999';
+        } else {
+            templateDropdown.style.display = 'none';
+        }
+    });
+    document.addEventListener('click', function (e) {
+        if (!e.target.closest('#templateBtn') && !e.target.closest('#templateDropdown')) {
+            templateDropdown.style.display = 'none';
+        }
+    });
+}
 
 // === TOAST ===
 function showToast(message) {
@@ -1045,7 +1074,7 @@ function showToast(message) {
     }, 1500);
 }
 
-// === СОХРАНЕНИЕ ===
+// === СОХРАНЕНИЕ PNG ===
 document.getElementById('saveBtn').addEventListener('click', function () {
     const dataURL = stage.toDataURL({ pixelRatio: 2 });
     const img = new Image();
@@ -1072,90 +1101,54 @@ document.getElementById('saveBtn').addEventListener('click', function () {
     img.src = dataURL;
 });
 
-// === ШЕРИНГ ===
-async function generateShareImage() {
-    const dataURL = stage.toDataURL({ pixelRatio: 2 });
-    const img = new Image();
-    img.onload = function () {
-        const tempCanvas = document.createElement('canvas');
-        tempCanvas.width = img.width;
-        tempCanvas.height = img.height;
-        const ctx = tempCanvas.getContext('2d');
-        ctx.drawImage(img, 0, 0);
-        
-        const wmH = 50, wmY = img.height - wmH;
-        ctx.fillStyle = 'rgba(10, 13, 24, 0.85)';
-        ctx.fillRect(0, wmY, img.width, wmH);
-        ctx.fillStyle = '#feca57';
-        ctx.font = 'bold 22px -apple-system, sans-serif';
-        ctx.fillText('Создано в Suver Pro', 20, wmY + 32);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '20px -apple-system, sans-serif';
-        ctx.fillText('suver.pro', img.width - 110, wmY + 32);
-        
-        return tempCanvas.toDataURL('image/png');
-    };
-    img.src = dataURL;
-    return new Promise(resolve => { img.onload = () => resolve(tempCanvas.toDataURL('image/png')); });
-}
+// === ДВОЙНОЙ КЛИК ПО SAVE = ЭКСПОРТ .SUVER ===
+document.getElementById('saveBtn').addEventListener('dblclick', function (e) {
+    e.preventDefault();
+    exportToSuver();
+});
 
-document.getElementById('shareVkBtn').addEventListener('click', async function () {
+// === ШЕРИНГ ===
+document.getElementById('shareVkBtn').addEventListener('click', function () {
     const projectName = document.getElementById('projectName').value || 'Мой комикс';
     const shareUrl = 'https://suver.pro';
     const shareText = `${projectName} — комикс, созданный в Suver Pro`;
-    
-    // Сохраняем PNG
     document.getElementById('saveBtn').click();
-    
-    // Открываем ВК
     const vkUrl = `https://vk.com/share.php?url=${encodeURIComponent(shareUrl)}&title=${encodeURIComponent(shareText)}&description=${encodeURIComponent('Студия комиксов в твоём браузере')}`;
     window.open(vkUrl, '_blank', 'width=600,height=400');
-    
     showToast('PNG сохранён! Прикрепи его в ВК');
 });
 
-document.getElementById('shareTgBtn').addEventListener('click', async function () {
+document.getElementById('shareTgBtn').addEventListener('click', function () {
     const projectName = document.getElementById('projectName').value || 'Мой комикс';
     const shareUrl = 'https://suver.pro';
     const shareText = `${projectName} — комикс, созданный в Suver Pro`;
-    
-    // Сохраняем PNG
     document.getElementById('saveBtn').click();
-    
-    // Открываем ТГ
     const tgUrl = `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`;
     window.open(tgUrl, '_blank', 'width=600,height=400');
-    
     showToast('PNG сохранён! Прикрепи его в ТГ');
 });
 
 document.getElementById('shareNativeBtn').addEventListener('click', async function () {
     const projectName = document.getElementById('projectName').value || 'Мой комикс';
-    
     try {
         const dataURL = stage.toDataURL({ pixelRatio: 2 });
         const blob = await (await fetch(dataURL)).blob();
         const file = new File([blob], `${projectName}.png`, { type: 'image/png' });
-        
         if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({
-                files: [file],
-                title: projectName,
-                text: 'Комикс, созданный в Suver Pro',
-            });
+            await navigator.share({ files: [file], title: projectName, text: 'Комикс, созданный в Suver Pro' });
             showToast('Меню публикации открыто!');
         } else {
-            // Фоллбэк для десктопа
             document.getElementById('saveBtn').click();
-            showToast('Файл сохранён. На ПК прикрепи его в ВК/ТГ вручную');
+            showToast('Файл сохранён. Прикрепи его вручную');
         }
     } catch (e) {
         console.warn('Web Share API error:', e);
         document.getElementById('saveBtn').click();
-        showToast('Файл сохранён. На ПК прикрепи его в ВК/ТГ вручную');
+        showToast('Файл сохранён. Прикрепи его вручную');
     }
 });
 
+// === СТРАНИЦЫ ===
 let pageCount = 1;
 document.getElementById('addPageBtn').addEventListener('click', function () {
     pageCount++;
@@ -1171,111 +1164,66 @@ function updateProperties() {
     const toolNames = { brush: 'Кисть', eraser: 'Ластик', panel: 'Панель', text: 'Текст' };
     const toolEl = document.getElementById('currentTool');
     const thicknessEl = document.getElementById('currentThickness');
-    
     if (toolEl) toolEl.textContent = toolNames[currentTool] || currentTool;
-    
-    // Подставляем толщину текущего инструмента
     if (currentTool === 'brush') currentThickness = brushThickness;
     else if (currentTool === 'eraser') currentThickness = eraserThickness;
     else if (currentTool === 'panel') currentThickness = panelThickness;
-    
     if (thicknessEl) thicknessEl.innerHTML = '<span id="thicknessVal">' + currentThickness + '</span> px';
     if (thicknessInput) thicknessInput.value = currentThickness;
 }
 
-// Пытаемся загрузить сохранённый проект
-const loaded = loadFromLocalStorage();
-if (loaded) {
-    console.log('Проект загружен из localStorage');
-    showToast('Проект восстановлен');
-} else {
-    saveHistory();
-}
-
-// ==========================================
-// === ЭКСПОРТ И ИМПОРТ ПРОЕКТА (.suver) ===
-// ==========================================
-
-// 1. Создаём скрытый input для выбора файла
+// === ЭКСПОРТ/ИМПОРТ .SUVER ===
 const suverFileInput = document.createElement('input');
 suverFileInput.type = 'file';
 suverFileInput.accept = '.suver';
 suverFileInput.style.display = 'none';
 document.body.appendChild(suverFileInput);
 
-// 2. Функция экспорта
 function exportToSuver() {
     const projectName = document.getElementById('projectName').value || 'Мой комикс';
     const safeName = projectName.replace(/[^a-z0-9а-яё]/gi, '_');
     const data = {
-        version: STORAGE_VERSION,
-        projectName: projectName,
-        panelStates: panelStates,
-        layers: layers,
-        activeLayerId: activeLayerId,
-        brushThickness: brushThickness,
-        eraserThickness: eraserThickness,
-        panelThickness: panelThickness,
-        currentColor: currentColor,
-        currentHue: currentHue,
-        currentSat: currentSat,
-        currentLight: currentLight,
-        recentColors: recentColors,
-        exportedAt: new Date().toISOString()
+        version: STORAGE_VERSION, projectName: projectName,
+        panelStates: panelStates, layers: layers, activeLayerId: activeLayerId,
+        brushThickness: brushThickness, eraserThickness: eraserThickness, panelThickness: panelThickness,
+        currentColor: currentColor, currentHue: currentHue, currentSat: currentSat, currentLight: currentLight,
+        recentColors: recentColors, exportedAt: new Date().toISOString()
     };
-    
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.href = url;
-    link.download = safeName + '.suver';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    link.href = url; link.download = safeName + '.suver';
+    document.body.appendChild(link); link.click();
+    document.body.removeChild(link); URL.revokeObjectURL(url);
     showToast('Проект сохранён как .suver 🐧');
 }
 
-// 3. Функция импорта
 function importFromSuver(file) {
     const reader = new FileReader();
     reader.onload = function(e) {
         try {
             const data = JSON.parse(e.target.result);
             if (!data || data.version !== STORAGE_VERSION) {
-                showToast('Ошибка: неверная версия файла .suver');
-                return;
+                showToast('Ошибка: неверная версия файла .suver'); return;
             }
             panelStates = data.panelStates || [];
             layers = data.layers || [{ id: 1, name: 'Слой 1', visible: true, lines: [] }];
             activeLayerId = data.activeLayerId || 1;
-            
             if (data.projectName) document.getElementById('projectName').value = data.projectName;
             brushThickness = data.brushThickness !== undefined ? data.brushThickness : 2;
             eraserThickness = data.eraserThickness !== undefined ? data.eraserThickness : 10;
             panelThickness = data.panelThickness !== undefined ? data.panelThickness : 3;
-            
             if (data.currentColor) {
                 currentColor = data.currentColor;
-                currentHue = data.currentHue || 0;
-                currentSat = data.currentSat || 0;
-                currentLight = data.currentLight || 0;
+                currentHue = data.currentHue || 0; currentSat = data.currentSat || 0; currentLight = data.currentLight || 0;
                 updateColorFromHSL();
             }
-            if (data.recentColors) {
-                recentColors = data.recentColors;
-                renderRecentColors();
-            }
-            
+            if (data.recentColors) { recentColors = data.recentColors; renderRecentColors(); }
             nextLayerId = Math.max(...layers.map(l => l.id)) + 1;
             nextLayerNum = layers.length + 1;
-            history = [];
-            historyStep = -1;
-            editingPanelIndex = -1;
-            selectedPanelIndex = -1;
-            
-            renderAll();
-            saveHistory();
+            history = []; historyStep = -1;
+            editingPanelIndex = -1; selectedPanelIndex = -1;
+            renderAll(); saveHistory();
             showToast('Проект успешно загружен! 🚀');
         } catch (err) {
             console.error('Ошибка парсинга .suver:', err);
@@ -1285,69 +1233,28 @@ function importFromSuver(file) {
     reader.readAsText(file);
 }
 
-// 4. Привязываем кнопку загрузки
 const loadBtn = document.getElementById('loadProjectBtn');
 if (loadBtn) {
     loadBtn.addEventListener('click', () => {
-        if (confirm('Загрузить проект? Текущий несохранённый прогресс будет заменён.')) {
-            suverFileInput.click();
-        }
+        if (confirm('Загрузить проект? Текущий прогресс будет заменён.')) suverFileInput.click();
     });
 }
 
 suverFileInput.addEventListener('change', function(e) {
     if (e.target.files.length > 0) {
         importFromSuver(e.target.files[0]);
-        suverFileInput.value = ''; // Сброс для повторного выбора
+        suverFileInput.value = '';
     }
 });
 
-// 5. Привязываем двойной клик к кнопке сохранения
-const saveBtn = document.getElementById('saveBtn');
-if (saveBtn) {
-    saveBtn.addEventListener('dblclick', function(e) {
-        e.preventDefault(); // Отменяем стандартный одинарный клик
-        exportToSuver();
-    });
-}
-
-// Устанавливаем размер холста при загрузке
+// === ЗАПУСК ===
 updateCanvasSize();
-
-renderAll();
-console.log('Suver Pro Editor v2.3 loaded — autosave enabled');
-
-// === DROPDOWN ШАБЛОНОВ (FIXED ПОЗИЦИОНИРОВАНИЕ) ===
-const templateBtn = document.getElementById('templateBtn');
-const templateDropdown = document.getElementById('templateDropdown');
-
-if (templateBtn && templateDropdown) {
-    templateBtn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        
-        if (templateDropdown.style.display === 'none' || templateDropdown.style.display === '') {
-            // Вычисляем координаты кнопки относительно viewport
-            const rect = templateBtn.getBoundingClientRect();
-            templateDropdown.style.position = 'fixed';
-            templateDropdown.style.left = (rect.right + 8) + 'px';
-            templateDropdown.style.top = rect.top + 'px';
-            templateDropdown.style.display = 'block';
-            templateDropdown.style.zIndex = '999999';
-        } else {
-            templateDropdown.style.display = 'none';
-        }
-    });
-    
-    // Закрытие при клике вне dropdown
-    document.addEventListener('click', function (e) {
-        if (!e.target.closest('#templateBtn') && !e.target.closest('#templateDropdown')) {
-            templateDropdown.style.display = 'none';
-        }
-    });
+const loaded = loadFromLocalStorage();
+if (loaded) {
+    console.log('Проект загружен из localStorage');
+    showToast('Проект восстановлен');
+} else {
+    saveHistory();
 }
-
-document.addEventListener('click', function (e) {
-    if (!e.target.closest('#templateBtn') && !e.target.closest('#templateDropdown')) {
-        document.getElementById('templateDropdown').style.display = 'none';
-    }
-});
+renderAll();
+console.log('Suver Pro Editor v2.4 loaded — adaptive canvas + resize handles');
