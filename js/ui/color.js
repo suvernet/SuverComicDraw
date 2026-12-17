@@ -1,8 +1,7 @@
-/*
- * Файл: js/ui/color.js
- * Назначение: HSL-палитра — квадрат saturation/lightness, слайдер hue,
- * HEX-ввод, недавние цвета, пресеты.
- */
+ //* Файл: js/ui/color.js
+ //* Назначение: HSL-палитра — квадрат saturation/lightness, слайдер hue,
+ //HEX-ввод, недавние цвета, пресеты.
+ 
 import { state, PRESETS, MAX_RECENT } from '../state.js';
 import { hslToHex, hexToHsl } from '../utils.js';
 import { showToast } from './toast.js';
