@@ -35,7 +35,17 @@ body {
 }
 .logo { display: flex; align-items: center; gap: 0.5rem; font-size: 1.1rem; font-weight: 300; color: var(--text); text-decoration: none; flex-shrink: 0; }
 .logo b { color: var(--amber); font-weight: 800; }
-.logo svg { width: 28px; height: 28px; }
+.logo-svg {
+    width: 48px;
+    height: 48px;
+    /* Сжимаем до 28px визуально — браузер сгладит */
+    transform: scale(0.583);
+    transform-origin: center center;
+    /* Аппаратное ускорение для плавности */
+    will-change: transform;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
 .project-name {
     background: transparent; border: 1px solid transparent; color: var(--text);
     font-size: 1rem; padding: 0.35rem 0.7rem; border-radius: 6px; min-width: 160px;
