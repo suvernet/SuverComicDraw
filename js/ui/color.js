@@ -1,7 +1,9 @@
- //* Файл: js/ui/color.js
- //* Назначение: HSL-палитра — квадрат saturation/lightness, слайдер hue,
- //HEX-ввод, недавние цвета, пресеты.
- 
+/* Файл: js/ui/color.js
+ * Назначение: HSL-палитра — квадрат saturation/lightness, слайдер hue,
+ * HEX-ввод, недавние цвета, пресеты.
+ * v3.4.1 — фикс позиционирования кружка (учёт border)
+ */
+
 import { state, PRESETS, MAX_RECENT } from '../state.js';
 import { hslToHex, hexToHsl } from '../utils.js';
 import { showToast } from './toast.js';
@@ -29,20 +31,12 @@ export function initColorPicker() {
     // Слайдер Hue
     hueSliderEl.addEventListener('mousedown', function (e) {
         isDraggingHue = true;
-        const rect = hueSliderEl.getBoundingClientRect();
-        const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-        state.currentHue = Math.round(y * 360);
-        updateColorFromHSL();
+        handleHueMove(e);
     });
 
     document.addEventListener('mousemove', function (e) {
         if (isDraggingSatLight) handleSatLightMove(e);
-        if (isDraggingHue) {
-            const rect = hueSliderEl.getBoundingClientRect();
-            const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-            state.currentHue = Math.round(y * 360);
-            updateColorFromHSL();
-        }
+        if (isDraggingHue) handleHueMove(e);
     });
 
     document.addEventListener('mouseup', function () {
@@ -73,10 +67,20 @@ export function initColorPicker() {
 
 function handleSatLightMove(e) {
     const rect = satLightEl.getBoundingClientRect();
-    const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    // Учитываем border (1px с каждой стороны)
+    const borderWidth = 1;
+    const x = Math.max(0, Math.min(1, (e.clientX - rect.left - borderWidth) / (rect.width - borderWidth * 2)));
+    const y = Math.max(0, Math.min(1, (e.clientY - rect.top - borderWidth) / (rect.height - borderWidth * 2)));
     state.currentSat = Math.round(x * 100);
     state.currentLight = Math.round((1 - y) * 100);
+    updateColorFromHSL();
+}
+
+function handleHueMove(e) {
+    const rect = hueSliderEl.getBoundingClientRect();
+    const borderWidth = 1;
+    const y = Math.max(0, Math.min(1, (e.clientY - rect.top - borderWidth) / (rect.height - borderWidth * 2)));
+    state.currentHue = Math.round(y * 360);
     updateColorFromHSL();
 }
 
@@ -86,10 +90,13 @@ export function updateColorFromHSL() {
     colorCurrentSwatch.style.background = hex;
     colorHexInput.value = hex;
     satLightEl.style.background = 'hsl(' + state.currentHue + ', 100%, 50%)';
-    satLightCursor.style.left = state.currentSat + '%';
-    satLightCursor.style.top = (100 - state.currentLight) + '%';
-    hueCursor.style.top = ((state.currentHue / 360) * 100) + '%';
-    // Вызываем обновление свойств через кастомное событие
+    
+    // Компенсируем border при позиционировании кружка
+    const borderWidth = 1;
+    satLightCursor.style.left = 'calc(' + state.currentSat + '% + ' + borderWidth + 'px)';
+    satLightCursor.style.top = 'calc(' + (100 - state.currentLight) + '% + ' + borderWidth + 'px)';
+    hueCursor.style.top = 'calc(' + ((state.currentHue / 360) * 100) + '% + ' + borderWidth + 'px)';
+    
     document.dispatchEvent(new CustomEvent('colorChanged'));
 }
 
