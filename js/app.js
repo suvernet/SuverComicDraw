@@ -1,7 +1,7 @@
 /*
  * Файл: js/app.js
- * Назначение: Точка входа редактора Suver Pro v3.3.3.
- * Фиксы: зум колесом без Ctrl, точный размер холста без скроллов.
+ * Назначение: Точка входа редактора Suver Pro v3.4.
+ * Модальное окно для текста, отдельный слой "Текст", автопереключение.
  */
 import { state, konva, STORAGE_KEY, STORAGE_VERSION } from './state.js';
 import { getCanvasCoords, findPanelAt, makePanelState, makeLineState, hexToHsl } from './utils.js';
@@ -39,15 +39,13 @@ function initKonva() {
     konva.backgroundLayer.draw();
 }
 
-// === РАЗМЕР ХОЛСТА (ФИКС: точный расчёт по контейнеру, без скроллов) ===
+// === РАЗМЕР ХОЛСТА ===
 function updateCanvasSize() {
     const area = document.querySelector('.canvas-area');
     if (area) {
-        // Padding .canvas-area = 10px с каждой стороны → вычитаем 20
         state.CANVAS_W = Math.max(800, area.clientWidth - 20);
         state.CANVAS_H = Math.max(600, area.clientHeight - 20);
     } else {
-        // Фолбэк если контейнер не найден
         state.CANVAS_W = Math.max(800, window.innerWidth - 362);
         state.CANVAS_H = Math.max(600, window.innerHeight - 108);
     }
@@ -57,7 +55,6 @@ function updateCanvasSize() {
     konva.bgRect.height(state.CANVAS_H);
     konva.stage.batchDraw();
     updateCanvasInfo();
-    console.log('Canvas size:', state.CANVAS_W + 'x' + state.CANVAS_H);
 }
 
 // === LOCALSTORAGE ===
@@ -85,12 +82,16 @@ function loadFromLocalStorage() {
         const data = JSON.parse(raw);
         if (!data || data.version !== STORAGE_VERSION) return false;
         state.panelStates = data.panels || [];
-        state.layers = data.layers || [{ id: 1, name: 'Слой 1', visible: true, opacity: 100, blendMode: 'source-over', locked: false, lines: [], texts: [] }];
+        state.layers = data.layers || [
+            { id: 1, name: 'Рисунок', type: 'drawing', visible: true, opacity: 100, blendMode: 'source-over', locked: false, lines: [], texts: [] },
+            { id: 2, name: 'Текст', type: 'text', visible: true, opacity: 100, blendMode: 'source-over', locked: false, lines: [], texts: [] }
+        ];
         state.layers.forEach(l => {
             if (l.opacity === undefined) l.opacity = 100;
             if (l.blendMode === undefined) l.blendMode = 'source-over';
             if (l.locked === undefined) l.locked = false;
             if (!l.texts) l.texts = [];
+            if (!l.type) l.type = 'drawing';
         });
         state.activeLayerId = data.activeLayerId || 1;
         state.nextLayerId = Math.max.apply(null, state.layers.map(l => l.id)) + 1;
@@ -142,12 +143,16 @@ function importFromSuver(file) {
             const data = JSON.parse(e.target.result);
             if (!data || data.version !== STORAGE_VERSION) { showToast('Ошибка: неверная версия .suver'); return; }
             state.panelStates = data.panelStates || [];
-            state.layers = data.layers || [{ id: 1, name: 'Слой 1', visible: true, opacity: 100, blendMode: 'source-over', locked: false, lines: [], texts: [] }];
+            state.layers = data.layers || [
+                { id: 1, name: 'Рисунок', type: 'drawing', visible: true, opacity: 100, blendMode: 'source-over', locked: false, lines: [], texts: [] },
+                { id: 2, name: 'Текст', type: 'text', visible: true, opacity: 100, blendMode: 'source-over', locked: false, lines: [], texts: [] }
+            ];
             state.layers.forEach(l => {
                 if (l.opacity === undefined) l.opacity = 100;
                 if (l.blendMode === undefined) l.blendMode = 'source-over';
                 if (l.locked === undefined) l.locked = false;
                 if (!l.texts) l.texts = [];
+                if (!l.type) l.type = 'drawing';
             });
             state.activeLayerId = data.activeLayerId || 1;
             if (data.projectName) document.getElementById('projectName').value = data.projectName;
@@ -212,8 +217,11 @@ function newProject() {
     if (!confirm('Создать новый проект? Текущий прогресс будет удалён.')) return;
     clearLocalStorage();
     state.panelStates = []; state.selectedPanelIndex = -1; state.editingPanelIndex = -1;
-    state.layers = [{ id: 1, name: 'Слой 1', visible: true, opacity: 100, blendMode: 'source-over', locked: false, lines: [], texts: [] }];
-    state.activeLayerId = 1; state.nextLayerId = 2; state.nextLayerNum = 2;
+    state.layers = [
+        { id: 1, name: 'Рисунок', type: 'drawing', visible: true, opacity: 100, blendMode: 'source-over', locked: false, lines: [], texts: [] },
+        { id: 2, name: 'Текст', type: 'text', visible: true, opacity: 100, blendMode: 'source-over', locked: false, lines: [], texts: [] }
+    ];
+    state.activeLayerId = 1; state.nextLayerId = 3; state.nextLayerNum = 3;
     state.brushThickness = 4; state.eraserThickness = 10; state.panelThickness = 3; state.textFontSize = 24;
     state.currentThickness = state.brushThickness;
     state.history = []; state.historyStep = -1;
@@ -332,11 +340,9 @@ function initPanels() {
     });
 }
 
-// === ЗУМ/ПАНОРАМИРОВАНИЕ (ФИКС: зум колесом БЕЗ Ctrl) ===
+// === ЗУМ/ПАНОРАМИРОВАНИЕ ===
 function initZoom() {
     konva.stage.on('wheel', function (e) {
-        // УБРАНО: if (!e.evt.ctrlKey) return;
-        // Теперь зум работает на обычное колесо мыши
         e.evt.preventDefault();
         const oldScale = konva.stage.scaleX();
         const pointer = konva.stage.getPointerPosition();
@@ -377,8 +383,21 @@ function initToolbar() {
         btn.addEventListener('click', function () {
             document.querySelectorAll('.tool-btn[data-tool]').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
-            state.currentTool = btn.dataset.tool; state.selectedPanelIndex = -1;
-            updateProperties(); updateCursor(); renderAll(); updateToolInfo();
+            state.currentTool = btn.dataset.tool;
+            state.selectedPanelIndex = -1;
+
+            // Автопереключение на слой "Текст" при выборе инструмента Текст
+            if (state.currentTool === 'text') {
+                const textLayer = state.layers.find(l => l.type === 'text');
+                if (textLayer) {
+                    state.activeLayerId = textLayer.id;
+                }
+            }
+
+            updateProperties();
+            updateCursor();
+            renderAll();
+            updateToolInfo();
         });
     });
 }
@@ -426,13 +445,13 @@ function initThickness() {
 // === СЛОИ ===
 function initLayerButtons() {
     safeAddListener('addLayerBtn', 'click', function () {
-        state.layers.push({ id: state.nextLayerId, name: 'Слой ' + state.nextLayerNum, visible: true, opacity: 100, blendMode: 'source-over', locked: false, lines: [], texts: [] });
+        state.layers.push({ id: state.nextLayerId, name: 'Слой ' + state.nextLayerNum, type: 'drawing', visible: true, opacity: 100, blendMode: 'source-over', locked: false, lines: [], texts: [] });
         state.activeLayerId = state.nextLayerId; state.nextLayerId++; state.nextLayerNum++;
         renderAll(); saveHistory(); updateCounts(); showToast('Слой добавлен');
     });
     safeAddListener('duplicateLayerBtn', 'click', function () {
         const a = state.layers.find(l => l.id === state.activeLayerId); if (!a) return;
-        const c = { id: state.nextLayerId, name: a.name + ' (копия)', visible: true, opacity: a.opacity, blendMode: a.blendMode, locked: a.locked, lines: JSON.parse(JSON.stringify(a.lines)), texts: JSON.parse(JSON.stringify(a.texts || [])) };
+        const c = { id: state.nextLayerId, name: a.name + ' (копия)', type: a.type || 'drawing', visible: true, opacity: a.opacity, blendMode: a.blendMode, locked: a.locked, lines: JSON.parse(JSON.stringify(a.lines)), texts: JSON.parse(JSON.stringify(a.texts || [])) };
         state.nextLayerId++;
         const idx = state.layers.findIndex(l => l.id === state.activeLayerId);
         state.layers.splice(idx + 1, 0, c); state.activeLayerId = c.id;
@@ -500,19 +519,63 @@ function initLayerButtons() {
     }
 }
 
-// === ТЕКСТ ===
-function initTextTool() {
-    const textInput = document.getElementById('text-input-overlay');
-    if (!textInput) { console.error('textarea#text-input-overlay не найден!'); return; }
-    console.log('initTextTool запущен');
+// === МОДАЛЬНОЕ ОКНО ТЕКСТА (НОВОЕ) ===
+function initTextModal() {
+    const modal = document.getElementById('text-modal');
+    if (!modal) return;
 
+    const overlay = modal.querySelector('.text-modal-overlay');
+    const input = document.getElementById('text-modal-input');
+    const fontSelect = document.getElementById('text-modal-font');
+    const sizeInput = document.getElementById('text-modal-size');
+    const boldBtn = document.getElementById('text-modal-bold');
+    const italicBtn = document.getElementById('text-modal-italic');
+    const colorInput = document.getElementById('text-modal-color');
+    const closeBtn = document.getElementById('textModalCloseBtn');
+    const cancelBtn = document.getElementById('textModalCancelBtn');
+    const applyBtn = document.getElementById('textModalApplyBtn');
+
+    let pendingTextData = null;
+    let isEditing = false;
     let editingTextId = null;
 
-    function closeTextEdit() {
-        if (textInput.style.display === 'none') return;
-        textInput.style.display = 'none';
+    function openModal(x, y, existingText) {
+        pendingTextData = { x, y };
+        if (existingText) {
+            isEditing = true;
+            editingTextId = existingText.id;
+            input.value = existingText.content;
+            fontSelect.value = existingText.fontFamily || 'Anime Ace';
+            sizeInput.value = existingText.fontSize || 24;
+            colorInput.value = existingText.color || '#000000';
+            if (existingText.bold) boldBtn.classList.add('active'); else boldBtn.classList.remove('active');
+            if (existingText.italic) italicBtn.classList.add('active'); else italicBtn.classList.remove('active');
+        } else {
+            isEditing = false;
+            editingTextId = null;
+            input.value = '';
+            fontSelect.value = 'Anime Ace';
+            sizeInput.value = state.textFontSize || 24;
+            colorInput.value = state.currentColor;
+            boldBtn.classList.remove('active');
+            italicBtn.classList.remove('active');
+        }
+        modal.style.display = 'flex';
+        input.focus();
+    }
 
-        if (editingTextId !== null) {
+    function closeModal() {
+        modal.style.display = 'none';
+        pendingTextData = null;
+        isEditing = false;
+        editingTextId = null;
+    }
+
+    function applyText() {
+        const content = input.value.trim();
+        const activeLayer = state.layers.find(l => l.id === state.activeLayerId);
+
+        if (isEditing && editingTextId !== null) {
             let found = null;
             state.layers.forEach(layer => {
                 if (layer.texts) {
@@ -520,46 +583,73 @@ function initTextTool() {
                     if (t) found = t;
                 }
             });
-
             if (found) {
-                const newContent = textInput.value.trim();
-                if (newContent === '') {
+                if (content === '') {
                     state.layers.forEach(layer => {
                         if (layer.texts) layer.texts = layer.texts.filter(x => x.id !== editingTextId);
                     });
                 } else {
-                    found.content = newContent;
+                    found.content = content;
+                    found.fontFamily = fontSelect.value;
+                    found.fontSize = parseInt(sizeInput.value, 10) || 24;
+                    found.color = colorInput.value;
+                    found.bold = boldBtn.classList.contains('active');
+                    found.italic = italicBtn.classList.contains('active');
                 }
             }
-            editingTextId = null;
-            renderAll();
-            document.dispatchEvent(new CustomEvent('saveHistory'));
+        } else {
+            if (!activeLayer || activeLayer.type !== 'text') {
+                showToast('Текст можно добавлять только в слой "Текст"');
+                closeModal();
+                return;
+            }
+            if (content !== '') {
+                const newText = {
+                    id: Date.now(),
+                    x: pendingTextData.x,
+                    y: pendingTextData.y,
+                    content: content,
+                    fontSize: parseInt(sizeInput.value, 10) || 24,
+                    fontFamily: fontSelect.value,
+                    bold: boldBtn.classList.contains('active'),
+                    italic: italicBtn.classList.contains('active'),
+                    color: colorInput.value,
+                    layerId: activeLayer.id,
+                };
+                if (!activeLayer.texts) activeLayer.texts = [];
+                activeLayer.texts.push(newText);
+            }
         }
+
+        closeModal();
+        renderAll();
+        document.dispatchEvent(new CustomEvent('saveHistory'));
     }
 
-    textInput.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' && !e.shiftKey) {
+    closeBtn.addEventListener('click', closeModal);
+    cancelBtn.addEventListener('click', closeModal);
+    applyBtn.addEventListener('click', applyText);
+    overlay.addEventListener('click', closeModal);
+
+    input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && e.ctrlKey) {
             e.preventDefault();
-            closeTextEdit();
+            applyText();
         }
         if (e.key === 'Escape') {
-            if (editingTextId !== null) {
-                let found = null;
-                state.layers.forEach(layer => {
-                    if (layer.texts) {
-                        const t = layer.texts.find(x => x.id === editingTextId);
-                        if (t) found = t;
-                    }
-                });
-                if (found) textInput.value = found.content;
-                else textInput.value = '';
-            }
-            closeTextEdit();
+            e.preventDefault();
+            closeModal();
         }
     });
 
-    textInput.addEventListener('blur', closeTextEdit);
+    boldBtn.addEventListener('click', () => boldBtn.classList.toggle('active'));
+    italicBtn.addEventListener('click', () => italicBtn.classList.toggle('active'));
 
+    window.openTextModal = openModal;
+}
+
+// === ТЕКСТОВЫЙ ИНСТРУМЕНТ (ОБНОВЛЁН) ===
+function initTextTool() {
     konva.stage.on('click', function (e) {
         if (state.currentTool !== 'text') return;
         if (e.target.name() === 'text-object') return;
@@ -567,45 +657,11 @@ function initTextTool() {
         const pos = getCanvasCoords();
         const activeLayer = state.layers.find(l => l.id === state.activeLayerId);
         if (!activeLayer) { showToast('Нет активного слоя'); return; }
+        if (activeLayer.type !== 'text') { showToast('Переключитесь на слой "Текст"'); return; }
         if (activeLayer.locked) { showToast('Слой заблокирован'); return; }
 
-        const newText = {
-            id: Date.now(),
-            x: pos.x, y: pos.y,
-            content: 'Текст',
-            fontSize: state.textFontSize || 24,
-            color: state.currentColor,
-            layerId: activeLayer.id,
-        };
-
-        if (!activeLayer.texts) activeLayer.texts = [];
-        activeLayer.texts.push(newText);
-
-        renderAll();
-        saveHistory();
-
-        editingTextId = newText.id;
-        openTextEditAt(newText);
+        window.openTextModal(pos.x, pos.y, null);
     });
-
-    function openTextEditAt(txt) {
-        const stagePos = konva.stage.position();
-        const scale = konva.stage.scale();
-        const x = txt.x * scale.x + stagePos.x;
-        const y = txt.y * scale.y + stagePos.y;
-
-        textInput.style.display = 'block';
-        textInput.style.left = x + 'px';
-        textInput.style.top = y + 'px';
-        textInput.style.fontSize = txt.fontSize + 'px';
-        textInput.style.color = txt.color;
-        textInput.style.width = '200px';
-        textInput.style.height = '40px';
-        textInput.value = txt.content;
-        textInput.focus();
-        textInput.select();
-    }
-    window.openTextEditAt = openTextEditAt;
 
     konva.stage.on('dblclick', function (e) {
         if (state.currentTool !== 'text') return;
@@ -620,8 +676,7 @@ function initTextTool() {
                 }
             });
             if (found) {
-                editingTextId = found.id;
-                openTextEditAt(found);
+                window.openTextModal(found.x, found.y, found);
             }
         }
     });
@@ -788,7 +843,8 @@ function boot() {
         initToolbar();
         initThickness();
         initLayerButtons();
-        initTextTool();
+        initTextModal(); // Новое модальное окно
+        initTextTool();  // Обновлённый текстовый инструмент
         initNavigation();
         initTemplates();
         initProjectActions();
@@ -808,7 +864,6 @@ function boot() {
         updateZoomUI();
         refreshIcons();
 
-        // Ждём загрузки шрифта Anime Ace и перерисовываем
         if (document.fonts && document.fonts.load) {
             document.fonts.load('24px "Anime Ace"').then(function () {
                 console.log('Шрифт Anime Ace загружен, перерисовываем');
@@ -821,7 +876,7 @@ function boot() {
         setTimeout(refreshIcons, 100);
         setTimeout(refreshIcons, 500);
 
-        console.log('Suver Pro Editor v3.3.3 (zoom-wheel + no-scroll) loaded');
+        console.log('Suver Pro Editor v3.4 (text-modal + text-layer) loaded');
     } catch (err) {
         console.error('Критическая ошибка при запуске:', err);
     }
