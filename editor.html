@@ -250,7 +250,43 @@
     </div>
 
         <!-- Оверлей для ввода текста -->
-    <textarea id="text-input-overlay" class="text-input-overlay" style="display:none;"></textarea>
+    <!-- Модальное окно для ввода текста -->
+<div id="text-modal" class="text-modal" style="display:none;">
+    <div class="text-modal-overlay"></div>
+    <div class="text-modal-content">
+        <div class="text-modal-header">
+            <h3>Новый текст</h3>
+            <button class="text-modal-close" id="textModalCloseBtn" type="button">
+                <i data-lucide="x" style="width:20px;height:20px;"></i>
+            </button>
+        </div>
+        <div class="text-modal-body">
+            <textarea id="text-modal-input" placeholder="Введите текст реплики комикса..."></textarea>
+            <div class="text-modal-controls">
+                <select id="text-modal-font">
+                    <option value="Anime Ace">Anime Ace</option>
+                    <option value="Comic Neue">Comic Neue</option>
+                    <option value="Bangers">Bangers</option>
+                </select>
+                <input type="number" id="text-modal-size" value="24" min="8" max="120" title="Размер шрифта">
+                <button class="text-modal-btn" id="text-modal-bold" type="button" title="Жирный">
+                    <i data-lucide="bold" style="width:16px;height:16px;"></i>
+                </button>
+                <button class="text-modal-btn" id="text-modal-italic" type="button" title="Курсив">
+                    <i data-lucide="italic" style="width:16px;height:16px;"></i>
+                </button>
+                <input type="color" id="text-modal-color" value="#000000" title="Цвет текста">
+            </div>
+            <div class="text-modal-hint">Ctrl+Enter — сохранить, Esc — отмена</div>
+        </div>
+        <div class="text-modal-footer">
+            <button class="text-modal-btn-cancel" id="textModalCancelBtn" type="button">Отмена</button>
+            <button class="text-modal-btn-apply" id="textModalApplyBtn" type="button">
+                <i data-lucide="check" style="width:16px;height:16px;"></i> Применить
+            </button>
+        </div>
+    </div>
+</div>
 
     <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
     <script src="https://unpkg.com/konva@9/konva.min.js"></script>
