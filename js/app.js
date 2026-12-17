@@ -927,7 +927,7 @@ function boot() {
         setTimeout(refreshIcons, 100);
         setTimeout(refreshIcons, 500);
 
-        console.log('Suver Pro Editor v3.4.1(color) loaded');
+        console.log('Suver Pro Editor v3.4.1(color2) loaded');
     } catch (err) {
         console.error('Критическая ошибка при запуске:', err);
     }
