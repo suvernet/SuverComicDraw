@@ -29,10 +29,13 @@ export const state = {
     selectedPanelIndex: -1,
     editingPanelIndex: -1,
 
-    layers: [{ id: 1, name: 'Слой 1', visible: true, opacity: 100, blendMode: 'source-over', locked: false, lines: [], texts: [] }],
+    layers: [
+        { id: 1, name: 'Рисунок', type: 'drawing', visible: true, opacity: 100, blendMode: 'source-over', locked: false, lines: [], texts: [] },
+        { id: 2, name: 'Текст', type: 'text', visible: true, opacity: 100, blendMode: 'source-over', locked: false, lines: [], texts: [] }
+    ],
     activeLayerId: 1,
-    nextLayerId: 2,
-    nextLayerNum: 2,
+    nextLayerId: 3,
+    nextLayerNum: 3,
 
     history: [],
     historyStep: -1,
