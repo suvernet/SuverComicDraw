@@ -928,7 +928,7 @@ function boot() {
         setTimeout(refreshIcons, 100);
         setTimeout(refreshIcons, 500);
 
-        console.log('Suver Pro Editor v3.4 (text-modal + text-layer) loaded');
+        console.log('Suver Pro Editor v3.4.1(color) loaded');
     } catch (err) {
         console.error('Критическая ошибка при запуске:', err);
     }
