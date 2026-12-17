@@ -526,8 +526,7 @@ function initLayerButtons() {
         opacityVal.addEventListener('change', () => { saveHistory(); });
     }
 }
-
-// === МОДАЛЬНОЕ ОКНО ТЕКСТА (НОВОЕ) ===
+// === МОДАЛЬНОЕ ОКНО ТЕКСТА (С СИНХРОНИЗАЦИЕЙ ЦВЕТА) ===
 function initTextModal() {
     const modal = document.getElementById('text-modal');
     if (!modal) return;
@@ -607,7 +606,7 @@ function initTextModal() {
             }
         } else {
             if (!activeLayer || activeLayer.type !== 'text') {
-                showToast('Текст можно добавлять только в слой "Текст"');
+                showToast('Слой "Текст" не найден');
                 closeModal();
                 return;
             }
@@ -634,6 +633,25 @@ function initTextModal() {
         document.dispatchEvent(new CustomEvent('saveHistory'));
     }
 
+    // СИНХРОНИЗАЦИЯ: меняем цвет в модалке -> обновляем палитру и статус-бар
+    colorInput.addEventListener('input', function () {
+        state.currentColor = this.value;
+        const hsl = hexToHsl(this.value);
+        state.currentHue = hsl.h;
+        state.currentSat = hsl.s;
+        state.currentLight = hsl.l;
+        updateColorFromHSL();
+        document.dispatchEvent(new CustomEvent('colorChanged'));
+        updateToolInfo();
+    });
+
+    // СИНХРОНИЗАЦИЯ: меняем цвет в палитре при открытой модалке -> обновляем квадратик в модалке
+    document.addEventListener('colorChanged', function () {
+        if (modal.style.display !== 'none') {
+            colorInput.value = state.currentColor;
+        }
+    });
+
     closeBtn.addEventListener('click', closeModal);
     cancelBtn.addEventListener('click', closeModal);
     applyBtn.addEventListener('click', applyText);
@@ -655,7 +673,6 @@ function initTextModal() {
 
     window.openTextModal = openModal;
 }
-
 // === ТЕКСТОВЫЙ ИНСТРУМЕНТ (АВТО-СОЗДАНИЕ СЛОЯ) ===
 function initTextTool() {
     konva.stage.on('click', function (e) {
